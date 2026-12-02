@@ -30,7 +30,31 @@ On Engaging, use `cluster/train.sbatch` (one array task per seed).
 - `ppo.py`: training
 - `evaluate.py`: held-out evaluation, same episodes for every policy
 
-The main metric is `success_at_end`. About 6% of episodes start with the block already at the goal, which inflates `success_once`.
+## Development notes
+
+**Episodes and reward**
+- Every episode is exactly 50 steps with no early termination. One rollout is one whole episode per env, so there is no done handling or auto-reset; adding termination means changing `compute_gae` and the rollout.
+- The value after step 50 is 0 (finite horizon). The observation has no time index, so the critic cannot see how many steps are left. Adding one is untested.
+- PPO trains on `reward + 1`, then divides by a running std. `train/return` logs the original reward.
+
+**Policies**
+- The BC checkpoint is `BCPolicy().state_dict()`, with `obs_mean` and `obs_std` filled from the demos. Floor the std (e.g. 1e-2), since some dimensions are nearly constant.
+- BC sees raw observations. The residual sees its own running-normalized, clipped observation plus the base action.
+- From scratch is the same code with a zero base and `residual_scale` forced to 1.
+
+**Shifts**
+- `block_noise` is Gaussian on block position only, redrawn every step. Rotation and velocities stay clean. The proposal does not specify this, so change it if we want a per-episode bias.
+- A new shift needs a `PushEnv` option, an `Args` field in `ppo.py`, an entry in its resume check, and support in `evaluate.py`, which only knows `block_noise`.
+
+**Evaluation**
+- Use `success_at_end`. About 6% of episodes start with the block already at the goal, which inflates `success_once`.
+- Seeds from 1,000,000 are for in-training evaluation and from 2,000,000 for held-out evaluation. Keep demos off both.
+- In-training evaluation uses only 120 episodes and picks `best_ckpt.pt`, so it is noisy and optimistic. Report `evaluate.py` numbers.
+
+**Status**
+- Hyperparameters are untuned. One seed, 400k steps, `--residual-scale 0.3`, on a throwaway BC policy from 30 scripted demos, nominal dynamics: held-out `success_at_end` went from 0.324 [0.284, 0.366] to 0.384 [0.342, 0.427] over 500 episodes. The intervals overlap, so treat it as a smoke test.
+- From scratch with the same budget stayed at about 0.07, the already-solved rate.
+- `cluster/train.sbatch` has only been run locally, not on Engaging. Check the partition name first.
 
 ## To do
 
