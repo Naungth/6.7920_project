@@ -2,6 +2,7 @@
 
 uv run python evaluate.py --checkpoint runs/<run>/last_ckpt.pt --out results/<run>.json
 uv run python evaluate.py --bc runs/bc.pt    # base policy alone
+uv run python evaluate.py --scripted        # scripted controller
 """
 
 import json
@@ -10,9 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import torch
 import tyro
 
+from demos import scripted_action
 from envs import ACT_DIM, HORIZON, make_envs
 from residual import ResidualAgent, ResidualWrapper, load_base
 
@@ -23,6 +26,8 @@ class Args:
     """ppo.py checkpoint"""
     bc: Optional[str] = None
     """BC checkpoint, evaluated without a residual"""
+    scripted: bool = False
+    """evaluate the scripted controller from demos.py"""
     block_noise: Optional[tuple[float, ...]] = None
     """noise levels to sweep; defaults to the training noise"""
     num_episodes: int = 500
@@ -30,6 +35,10 @@ class Args:
     seed: int = 2_000_000
     """first episode seed; kept apart from ppo.py's in-training eval seeds"""
     out: Optional[str] = None
+
+
+def scripted_base(obs):
+    return torch.as_tensor(np.stack([scripted_action(o) for o in obs.numpy()]))
 
 
 def wilson(k, n, z=1.96):
@@ -61,20 +70,21 @@ def run_episodes(envs, policy, num_episodes, seed):
 
 
 def main(args):
-    if (args.checkpoint is None) == (args.bc is None):
-        raise SystemExit("pass exactly one of --checkpoint and --bc")
+    if sum([args.checkpoint is not None, args.bc is not None, args.scripted]) != 1:
+        raise SystemExit("pass exactly one of --checkpoint, --bc and --scripted")
     if args.checkpoint:
         ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
         cfg = ckpt["args"]
         agent = ResidualAgent()
         agent.load_state_dict(ckpt["agent"])
-        policy, bc, scale, noise = agent.get_mean, cfg["bc"], cfg["residual_scale"], cfg["block_noise"]
+        policy, base, scale, noise = agent.get_mean, load_base(cfg["bc"]), cfg["residual_scale"], cfg["block_noise"]
     else:
-        policy, bc, scale, noise = lambda obs: torch.zeros(len(obs), ACT_DIM), args.bc, 0.0, 0.0
+        base = scripted_base if args.scripted else load_base(args.bc)
+        policy, scale, noise = lambda obs: torch.zeros(len(obs), ACT_DIM), 0.0, 0.0
 
     results = []
     for level in args.block_noise or (noise,):
-        envs = ResidualWrapper(make_envs(args.num_envs, level), load_base(bc), scale)
+        envs = ResidualWrapper(make_envs(args.num_envs, level), base, scale)
         episodes = run_episodes(envs, policy, args.num_episodes, args.seed)
         envs.close()
         row = {k: v.mean().item() for k, v in episodes.items()}
