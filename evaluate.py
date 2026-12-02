@@ -53,6 +53,7 @@ def run_episodes(envs, policy, num_episodes, seed):
             success.append(reward == 0)
             norms.append((envs.scale * u).norm(dim=-1))
         success = torch.stack(success)
+        # success_at_end is the main metric: about 6% of episodes start solved, which inflates success_once
         out["success_at_end"].append(success[-1].float())
         out["success_once"].append(success.any(0).float())
         out["residual_norm"].append(torch.stack(norms).mean(0))

@@ -5,7 +5,7 @@ import gymnasium_robotics
 import numpy as np
 
 HORIZON = 50
-OBS_DIM, ACT_DIM = 28, 4  # 25 proprio/block + 3 goal
+OBS_DIM, ACT_DIM = 28, 4  # 25 proprio/block + 3 goal; FetchPush ignores the 4th action (gripper)
 
 
 class PushEnv(gym.Wrapper):

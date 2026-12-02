@@ -1,6 +1,7 @@
 #!/bin/bash
 # One run per seed, then its held-out evaluation. Resubmitting resumes unfinished runs.
 #     mkdir -p logs && NAME=res_nominal FLAGS="--bc runs/bc.pt" sbatch --array=1-5 cluster/train.sbatch
+# Tested locally only, not on Engaging; check the partition name.
 #SBATCH --job-name=push
 #SBATCH --partition=mit_normal
 #SBATCH --cpus-per-task=16

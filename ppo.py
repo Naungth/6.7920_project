@@ -16,7 +16,7 @@ from envs import ACT_DIM, HORIZON, OBS_DIM, make_envs
 from evaluate import run_episodes
 from residual import ResidualAgent, ResidualWrapper, load_base
 
-EVAL_SEED = 1_000_000
+EVAL_SEED = 1_000_000  # evaluate.py holds out 2_000_000 and up
 
 
 @dataclass
