@@ -14,7 +14,7 @@ MuJoCo is pinned below 3.12 because `gymnasium-robotics` 1.4.2 crashes on newer 
 ## Run
 
 ```bash
-uv run python demos.py --out runs/demos.npz                                 # 30 scripted demos
+uv run python demos.py --out runs/demos.npz                                 # 100 scripted demos
 uv run python bc.py --demos runs/demos.npz --out runs/bc.pt                 # base policy
 uv run python ppo.py --bc runs/bc.pt --exp-name res_s1                      # residual on BC
 uv run python ppo.py --init-logstd 0 --learn-std --exp-name scratch_s1      # PPO from scratch
@@ -58,7 +58,7 @@ On Engaging, use `cluster/train.sbatch` (one array task per seed).
 - In-training evaluation uses only 120 episodes and picks `best_ckpt.pt`, so it is noisy and optimistic. Report `evaluate.py` numbers.
 
 **Status**
-- Nominal held-out `success_at_end` (500 episodes, one BC seed each): scripted 0.982, BC with 30 demos 0.248, 100 demos 0.452, 300 demos 0.502. BC is weak even without a shift, so decide on the number of demos before running the comparison.
+- Nominal held-out `success_at_end` (500 episodes, one BC seed each): scripted 0.982, BC with 30 demos 0.248, 100 demos 0.452, 300 demos 0.502. We use 100 demos (the proposal said about 30), since BC with 30 is weak even without a shift.
 - Hyperparameters are untuned. One seed, 400k steps, `--residual-scale 0.3`, on an earlier BC policy from 30 other demos (not `runs/bc.pt`), nominal dynamics: held-out `success_at_end` went from 0.324 [0.284, 0.366] to 0.384 [0.342, 0.427] over 500 episodes. The intervals overlap, so treat it as a smoke test.
 - From scratch with the same budget stayed at about 0.07, the already-solved rate.
 - `cluster/train.sbatch` has only been run locally, not on Engaging. Check the partition name first.

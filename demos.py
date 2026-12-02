@@ -15,7 +15,7 @@ from envs import ACT_DIM, HORIZON, PushEnv
 @dataclass
 class Args:
     out: str = "runs/demos.npz"
-    num_demos: int = 30
+    num_demos: int = 100
     seed: int = 0
     """first episode seed; stay below 1_000_000, where the evaluation seeds start"""
 
