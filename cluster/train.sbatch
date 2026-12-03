@@ -4,8 +4,8 @@
 # Tested locally only, not on Engaging; check the partition name.
 #SBATCH --job-name=push
 #SBATCH --partition=mit_normal
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=32G
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
 #SBATCH --time=12:00:00
 #SBATCH --output=logs/%x-%A_%a.out
 

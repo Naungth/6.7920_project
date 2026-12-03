@@ -95,7 +95,7 @@ def main(args):
     results = []
     for values in itertools.product(*grid.values()):
         shift = dict(zip(grid, values))
-        envs = ResidualWrapper(make_envs(args.num_envs, **shift), base, scale)
+        envs = ResidualWrapper(make_envs(args.num_envs, parallel=False, **shift), base, scale)
         episodes = run_episodes(envs, policy, args.num_episodes, args.seed)
         envs.close()
         row = {k: v.mean().item() for k, v in episodes.items()}

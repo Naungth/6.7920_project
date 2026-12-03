@@ -94,7 +94,9 @@ def train(args):
     run_dir = f"runs/{args.exp_name or f'ppo_s{args.seed}_{int(time.time())}'}"
 
     torch.manual_seed(args.seed)
-    envs = ResidualWrapper(make_envs(args.num_envs, **shift_of(vars(args))), load_base(args.bc), args.residual_scale)
+    # one process: as fast as one per env, on one core instead of about six, so sweeps fit one run per core
+    envs = ResidualWrapper(make_envs(args.num_envs, parallel=False, **shift_of(vars(args))), load_base(args.bc),
+                           args.residual_scale)
     agent = ResidualAgent(args.init_logstd, args.learn_std)
     actor_params = [*agent.actor_mean.parameters(), agent.actor_logstd]
     optimizer = torch.optim.AdamW([dict(params=actor_params), dict(params=agent.critic.parameters())],
