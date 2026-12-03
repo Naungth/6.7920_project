@@ -37,6 +37,8 @@ class Args:
     delay: Optional[tuple[int, ...]] = None
     num_episodes: int = 500
     num_envs: int = 10
+    num_workers: int = 4
+    """env processes, about 100 MB each plus 10 MB per env; more is faster. Does not change results"""
     seed: int = 2_000_000
     """first episode seed; kept apart from ppo.py's in-training eval seeds"""
     out: Optional[str] = None
@@ -95,7 +97,7 @@ def main(args):
     results = []
     for values in itertools.product(*grid.values()):
         shift = dict(zip(grid, values))
-        envs = ResidualWrapper(make_envs(args.num_envs, parallel=False, **shift), base, scale)
+        envs = ResidualWrapper(make_envs(args.num_envs, num_workers=args.num_workers, **shift), base, scale)
         episodes = run_episodes(envs, policy, args.num_episodes, args.seed)
         envs.close()
         row = {k: v.mean().item() for k, v in episodes.items()}

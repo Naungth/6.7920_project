@@ -14,5 +14,5 @@ export OMP_NUM_THREADS=1
 RUN=${NAME:?set NAME}_s$SLURM_ARRAY_TASK_ID
 CKPT=runs/$RUN/last_ckpt.pt
 [ -f "$CKPT" ] && RESUME="--checkpoint $CKPT" || RESUME=""
-uv run python ppo.py --seed "$SLURM_ARRAY_TASK_ID" --exp-name "$RUN" ${FLAGS:-} $RESUME
-uv run python evaluate.py --checkpoint "runs/$RUN/last_ckpt.pt" --out "results/$RUN.json"
+uv run python ppo.py --seed "$SLURM_ARRAY_TASK_ID" --exp-name "$RUN" --num-workers "$SLURM_CPUS_PER_TASK" ${FLAGS:-} $RESUME
+uv run python evaluate.py --checkpoint "runs/$RUN/last_ckpt.pt" --num-workers "$SLURM_CPUS_PER_TASK" --out "results/$RUN.json"
