@@ -85,6 +85,21 @@ def test_evaluate_sweeps_every_combination(tmp_path):
     assert all(r["mass"] == 1.0 and "jerk" in r for r in rows)
 
 
+def test_worker_processes_do_not_change_results():
+    actions = np.random.default_rng(0).uniform(-1, 1, (5, 5, ACT_DIM)).astype(np.float32)
+    runs = []
+    for envs in (make_envs(5, parallel=False, delay=1), make_envs(5, num_workers=2, delay=1),
+                 make_envs(5, num_workers=5, delay=1)):
+        obs, _ = envs.reset(seed=[3, 1, 4, 1, 5])
+        trace = [obs]
+        for a in actions:
+            obs, reward, *_ = envs.step(a)
+            trace += [obs, reward]
+        envs.close()
+        runs.append(trace)
+    assert all(np.array_equal(x, y) for run in runs[1:] for x, y in zip(runs[0], run))
+
+
 def test_old_checkpoint_args_are_nominal():
     assert shift_of({"block_noise": 0.01}) == {**NOMINAL, "block_noise": 0.01}
 

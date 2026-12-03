@@ -42,6 +42,9 @@ class Args:
 
     total_timesteps: int = 1_000_000
     num_envs: int = 40
+    """episodes per iteration; the batch is num_envs * 50 steps"""
+    num_workers: int = 4
+    """env processes, about 100 MB each plus 10 MB per env; more is faster. Does not change results"""
     learning_rate: float = 3e-4
     critic_learning_rate: float = 1e-3
     actor_warmup: int = 5
@@ -94,7 +97,8 @@ def train(args):
     run_dir = f"runs/{args.exp_name or f'ppo_s{args.seed}_{int(time.time())}'}"
 
     torch.manual_seed(args.seed)
-    envs = ResidualWrapper(make_envs(args.num_envs, **shift_of(vars(args))), load_base(args.bc), args.residual_scale)
+    envs = make_envs(args.num_envs, num_workers=args.num_workers, **shift_of(vars(args)))
+    envs = ResidualWrapper(envs, load_base(args.bc), args.residual_scale)
     agent = ResidualAgent(args.init_logstd, args.learn_std)
     actor_params = [*agent.actor_mean.parameters(), agent.actor_logstd]
     optimizer = torch.optim.AdamW([dict(params=actor_params), dict(params=agent.critic.parameters())],
