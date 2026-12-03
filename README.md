@@ -40,7 +40,7 @@ uv run python plots.py --out figures                                        # re
 
 On Engaging, run `bash experiments.sh prep` and `bash experiments.sh baselines`, then `bash experiments.sh cluster` prints one `sbatch` line per run group for `cluster/train.sbatch` (one array task per seed).
 
-Without SLURM, `bash cluster/sweep.sh | uv run python cluster/run_local.py --jobs 8` runs the same jobs on one machine. [`colab/sweep.ipynb`](https://colab.research.google.com/github/Naungth/6.7920_project/blob/colab/colab/sweep.ipynb) does this on Colab and saves to Google Drive.
+[`colab/sweep.ipynb`](https://colab.research.google.com/github/Naungth/6.7920_project/blob/colab/colab/sweep.ipynb) runs `experiments.sh` on Colab and saves to Google Drive.
 
 ## Files
 
@@ -62,6 +62,7 @@ Without SLURM, `bash cluster/sweep.sh | uv run python cluster/run_local.py --job
 
 **Memory**
 - `make_envs` runs the envs in at most `--num-workers` processes (4 by default, CPUs / `JOBS` in `experiments.sh`, the allocation on Engaging), several envs each, forked from a server that imported only `envs.py`. Each process costs about 100 MB before its first env and each env about 10 MB more. gymnasium's `AsyncVectorEnv` used one spawned process per env, which re-imported torch, so one 40-env run took about 4.8 GB and `experiments.sh local` with two at once ran this 18 GB laptop out of memory (macOS jetsam reports: 126 to 211 Python processes holding 26 GB). One run now takes about 1.5 GB with 4 workers. `experiments.sh local` and `train` refuse to start twice in one directory.
+- With `num_workers=1` the envs run inside the main process: about 0.55 GB per run and the best throughput for a grid. On an M3 Pro, `JOBS=6 WORKERS=1` reaches about 7,500 env steps/s against 5,500 for 2 runs with 4 workers.
 - `num_workers` does not change results: env i gets the same seed in any process. `num_envs` is the PPO batch (episodes per iteration) and does.
 
 **Policies**
@@ -77,7 +78,6 @@ Without SLURM, `bash cluster/sweep.sh | uv run python cluster/run_local.py --job
 - `mass` scales the block mass and inertia.
 - `delay` executes each action that many steps later, and zeros until then.
 - Scripted controller success over 60 held-out episodes: nominal 1.00, friction 0.3 0.45, friction 0.1 0.22, block noise 0.01 m 0.43, delay 1 0.85, delay 2 0.38, and mass 2.5× and 3× both 1.00. Mass barely matters because the gripper is position-controlled and Coulomb sliding deceleration does not depend on mass. Expect the heavy block instance to be close to nominal.
-- BC success p0 (100 demos, 500 held-out episodes): nominal 0.452, friction 0.5 0.436, friction 0.3 0.474, mass 2 0.446, mass 3 0.460, delay 1 0.296, delay 2 0.148, block noise 0.01 0.158, block noise 0.02 0.066. Friction and mass do not hurt BC, so `HARD` in `cluster/sweep.sh` should not stay at friction 0.3; the notebook uses delay 2.
 - Checkpoints from before a shift existed load as nominal for that shift.
 
 **Analysis**
