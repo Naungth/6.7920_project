@@ -71,8 +71,8 @@ class ResidualWrapper(gym.vector.VectorWrapper):
         return self.augment(obs), info
 
     def step(self, u):
-        action = (self.base_action + self.scale * u).clamp(-1, 1)
-        obs, reward, terminated, truncated, info = self.env.step(action.numpy())
+        self.action = (self.base_action + self.scale * u).clamp(-1, 1)
+        obs, reward, terminated, truncated, info = self.env.step(self.action.numpy())
         return self.augment(obs), torch.as_tensor(reward, dtype=torch.float32), terminated, truncated, info
 
 

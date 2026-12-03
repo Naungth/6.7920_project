@@ -1,5 +1,6 @@
 """PPO on FetchPush: a residual on a frozen BC policy (--bc), or from scratch."""
 
+import json
 import math
 import os
 import time
@@ -12,7 +13,7 @@ import torch.nn as nn
 import tyro
 from torch.utils.tensorboard import SummaryWriter
 
-from envs import ACT_DIM, HORIZON, OBS_DIM, make_envs
+from envs import ACT_DIM, HORIZON, NOMINAL, OBS_DIM, make_envs, shift_of
 from evaluate import run_episodes
 from residual import ResidualAgent, ResidualWrapper, load_base
 
@@ -30,6 +31,12 @@ class Args:
     """alpha; forced to 1 when training from scratch"""
     block_noise: float = 0.0
     """std of the observed block position noise in metres"""
+    friction: float = 1.0
+    """multiplier on the block-table sliding friction"""
+    mass: float = 1.0
+    """multiplier on the block mass"""
+    delay: int = 0
+    """action delay in steps"""
     checkpoint: Optional[str] = None
     """resume from this checkpoint; repeat the original flags"""
 
@@ -87,7 +94,7 @@ def train(args):
     run_dir = f"runs/{args.exp_name or f'ppo_s{args.seed}_{int(time.time())}'}"
 
     torch.manual_seed(args.seed)
-    envs = ResidualWrapper(make_envs(args.num_envs, args.block_noise), load_base(args.bc), args.residual_scale)
+    envs = ResidualWrapper(make_envs(args.num_envs, **shift_of(vars(args))), load_base(args.bc), args.residual_scale)
     agent = ResidualAgent(args.init_logstd, args.learn_std)
     actor_params = [*agent.actor_mean.parameters(), agent.actor_logstd]
     optimizer = torch.optim.AdamW([dict(params=actor_params), dict(params=agent.critic.parameters())],
@@ -96,14 +103,17 @@ def train(args):
     start_iteration, best_success = 1, -1.0
     if args.checkpoint:
         ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-        for k in ("bc", "residual_scale", "block_noise"):
-            if ckpt["args"][k] != getattr(args, k):
-                raise ValueError(f"{k} is {getattr(args, k)} but the checkpoint used {ckpt['args'][k]}")
+        old = {**NOMINAL, **ckpt["args"]}  # checkpoints from before a shift existed ran it at its nominal value
+        for k in ("bc", "residual_scale", *NOMINAL):
+            if old[k] != getattr(args, k):
+                raise ValueError(f"{k} is {getattr(args, k)} but the checkpoint used {old[k]}")
         agent.load_state_dict(ckpt["agent"])
         optimizer.load_state_dict(ckpt["optimizer"])
         start_iteration, best_success = ckpt["iteration"], ckpt["best_success"]
 
     writer = SummaryWriter(run_dir)
+    with open(f"{run_dir}/args.json", "w") as f:
+        json.dump(vars(args), f, indent=1)
     writer.add_text("args", str(vars(args)))
 
     def evaluate_and_save(iteration):
@@ -113,6 +123,9 @@ def train(args):
         for k, v in metrics.items():
             writer.add_scalar(f"eval/{k}", v, step)
         print(f"step {step}: " + "  ".join(f"{k} {v:.3f}" for k, v in metrics.items()), flush=True)
+        # learning curve for analyze.py; a resumed run repeats its first step, and analyze.py keeps the last
+        with open(f"{run_dir}/eval.jsonl", "a") as f:
+            f.write(json.dumps(dict(step=step, **metrics)) + "\n")
         is_best = metrics["success_at_end"] > best_success
         best_success = max(best_success, metrics["success_at_end"])
         state = dict(agent=agent.state_dict(), optimizer=optimizer.state_dict(), iteration=iteration,

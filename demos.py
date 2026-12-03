@@ -1,6 +1,7 @@
-"""Collect scripted pushing demonstrations under nominal dynamics.
+"""Collect scripted pushing demonstrations, under nominal dynamics unless a shift is given.
 
 uv run python demos.py --out runs/demos.npz
+uv run python demos.py --friction 0.3 --out runs/demos_friction0.3.npz    # for BC retrained on the shift
 """
 
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import tyro
 
-from envs import ACT_DIM, HORIZON, PushEnv
+from envs import ACT_DIM, HORIZON, PushEnv, describe, shift_of
 
 
 @dataclass
@@ -18,6 +19,12 @@ class Args:
     num_demos: int = 100
     seed: int = 0
     """first episode seed; stay below 1_000_000, where the evaluation seeds start"""
+    max_attempts: int = 100_000
+    """give up after this many episodes, for shifts where the scripted controller rarely succeeds"""
+    block_noise: float = 0.0
+    friction: float = 1.0
+    mass: float = 1.0
+    delay: int = 0
 
 
 def scripted_action(obs):
@@ -44,10 +51,12 @@ def scripted_action(obs):
     return action
 
 
-def collect(num_demos, seed):
+def collect(num_demos, seed, max_attempts=100_000, **shift):
     """Successful episodes only: obs (num_demos, HORIZON, 28), actions (num_demos, HORIZON, 4), and attempts made"""
-    env, demos, attempts = PushEnv(), [], 0
+    env, demos, attempts = PushEnv(**shift), [], 0
     while len(demos) < num_demos:
+        if attempts == max_attempts:
+            raise RuntimeError(f"only {len(demos)} successes in {attempts} attempts under {describe(shift)}")
         obs, _ = env.reset(seed=seed + attempts)
         attempts += 1
         episode = []
@@ -64,7 +73,10 @@ def collect(num_demos, seed):
 
 if __name__ == "__main__":
     args = tyro.cli(Args)
-    obs, actions, attempts = collect(args.num_demos, args.seed)
+    shift = shift_of(vars(args))
+    obs, actions, attempts = collect(args.num_demos, args.seed, args.max_attempts, **shift)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(args.out, obs=obs, actions=actions)
-    print(f"saved {len(obs)} demos from {attempts} attempts to {args.out}")
+    # env_steps is the interaction cost of these demos, to compare with the RL step budget
+    np.savez_compressed(args.out, obs=obs, actions=actions, env_steps=attempts * HORIZON, **shift)
+    print(f"saved {len(obs)} demos from {attempts} attempts ({attempts * HORIZON} env steps) "
+          f"under {describe(shift)} to {args.out}")

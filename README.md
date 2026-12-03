@@ -24,16 +24,26 @@ uv run python evaluate.py --scripted                                        # sc
 uv run tensorboard --logdir runs
 ```
 
-On Engaging, use `cluster/train.sbatch` (one array task per seed).
+Every script takes the shifts `--friction`, `--mass`, `--delay` and `--block-noise`. Examples:
+
+```bash
+uv run python ppo.py --bc runs/bc.pt --friction 0.3 --exp-name res_friction0.3_s1
+uv run python evaluate.py --bc runs/bc.pt --friction 1 0.5 0.3 --delay 0 1 --out results/bc_grid.json  # every combination
+uv run python demos.py --friction 0.3 --out runs/demos_friction0.3.npz      # method (v): BC on shifted demos
+uv run python analyze.py --out results/summary.csv --plot results/p0_vs_speed.png
+```
+
+On Engaging, use `cluster/train.sbatch` (one array task per seed). `bash cluster/sweep.sh` prints the full grid of instances, methods and ablations (`SUBMIT=1` submits it), and `bash cluster/sweep.sh baselines` prints the BC and scripted evaluations that `analyze.py` needs for p0.
 
 ## Files
 
-- `envs.py`: FetchPush with flat observations and optional block position noise
+- `envs.py`: FetchPush with flat observations and the dynamics shifts
 - `demos.py`: scripted controller and demo collection
 - `bc.py`: behavior cloning
 - `residual.py`: BC policy, residual wrapper, actor-critic
 - `ppo.py`: training
 - `evaluate.py`: held-out evaluation, same episodes for every policy
+- `analyze.py`: steps to 80% success, held-out results and BC success p0 per run group
 
 ## Development notes
 
@@ -49,8 +59,19 @@ On Engaging, use `cluster/train.sbatch` (one array task per seed).
 - From scratch is the same code with a zero base and `residual_scale` forced to 1.
 
 **Shifts**
+- All shifts and their nominal values are in `envs.NOMINAL`. A new shift needs a `PushEnv` argument, an entry in `NOMINAL`, and a field of the same name in the `Args` of `ppo.py`, `evaluate.py` and `demos.py`.
 - `block_noise` is Gaussian on block position only, redrawn every step. Rotation and velocities stay clean. The proposal does not specify this, so change it if we want a per-episode bias.
-- A new shift needs a `PushEnv` option, an `Args` field in `ppo.py`, an entry in its resume check, and support in `evaluate.py`, which only knows `block_noise`.
+- `friction` scales the sliding friction of the table and block geoms. MuJoCo uses the larger of the two geoms' frictions, so the block-table contact changes by exactly this factor while finger-block contact (friction 1) does not.
+- `mass` scales the block mass and inertia.
+- `delay` executes each action that many steps later, and zeros until then.
+- Scripted controller success over 60 held-out episodes: nominal 1.00, friction 0.3 0.45, friction 0.1 0.22, block noise 0.01 m 0.43, delay 1 0.85, delay 2 0.38, and mass 2.5× and 3× both 1.00. Mass barely matters because the gripper is position-controlled and Coulomb sliding deceleration does not depend on mass. Expect the heavy block instance to be close to nominal.
+- Checkpoints from before a shift existed load as nominal for that shift.
+
+**Analysis**
+- `ppo.py` appends every in-training evaluation to `runs/<run>/eval.jsonl` and writes `args.json`. `analyze.py` takes steps to threshold from these, so they come from the noisy 120-episode evaluation. Seeds that never reach the threshold count as infinitely slow in the median.
+- `jerk` is the mean norm of the second difference of the commanded xyz action (before any delay), in action units.
+- p0 comes from `evaluate.py --bc` outputs in `results/`, matched by BC path and shift.
+- `demos.npz` stores `env_steps`, the interaction cost of collecting the demos, for comparing method (v) with the RL budget.
 
 **Evaluation**
 - Use `success_at_end`. About 6% of episodes start with the block already at the goal, which inflates `success_once`.
@@ -61,12 +82,12 @@ On Engaging, use `cluster/train.sbatch` (one array task per seed).
 - Nominal held-out `success_at_end` (500 episodes, one BC seed each): scripted 0.982, BC with 30 demos 0.248, 100 demos 0.452, 300 demos 0.502. We use 100 demos (the proposal said about 30), since BC with 30 is weak even without a shift.
 - Hyperparameters are untuned. One seed, 400k steps, `--residual-scale 0.3`, on an earlier BC policy from 30 other demos (not `runs/bc.pt`), nominal dynamics: held-out `success_at_end` went from 0.324 [0.284, 0.366] to 0.384 [0.342, 0.427] over 500 episodes. The intervals overlap, so treat it as a smoke test.
 - From scratch with the same budget stayed at about 0.07, the already-solved rate.
-- `cluster/train.sbatch` has only been run locally, not on Engaging. Check the partition name first.
+- `cluster/train.sbatch` and `cluster/sweep.sh` have only been run locally, not on Engaging. Check the partition name first.
 
 ## To do
 
-- Low friction, heavy block and action delay in `envs.py`
-- Action jerk metric
+- Run the sweep, then choose the hardest instance for the ablations (`HARD` in `cluster/sweep.sh`)
+- Method (v) runs: shifted demos, `bc.py`, `evaluate.py --bc` on that instance
 
 ## Credits
 
