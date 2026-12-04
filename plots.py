@@ -186,7 +186,7 @@ def fig_curves(baselines, runs, args):
         ax.set_ylabel("success at episode end")
     for ax in axes[-1]:
         ax.set_xlabel("env steps (M)")
-    fig.text(0.01, -0.04, "Lines: in-training eval (120 episodes, not the held-out set; compare with their own start), "
+    fig.text(0.01, -0.04, "Lines: in-training eval (240 episodes, not the held-out set; compare with their own start), "
              "mean and range over seeds.\nDots and reference lines: held-out eval (500 episodes). Gray line: 80% target.",
              fontsize=6, color=MUTED)
     fig.tight_layout()
