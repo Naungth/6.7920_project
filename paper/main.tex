@@ -1,0 +1,710 @@
+\documentclass[conference]{IEEEtran}
+% Compile: pdflatex main && bibtex main && pdflatex main && pdflatex main   (or upload this folder to Overleaf)
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+\newcommand{\ab}{a_{\mathrm{BC}}}
+\newcommand{\best}[1]{\textbf{#1}}
+
+\begin{document}
+
+\title{Residual Reinforcement Learning for Pushing under Dynamics Shift:\\
+An Empirical Study of When a Learned Correction Beats Learning from Scratch}
+
+% Replace with your name(s). The project code base is credited in the Acknowledgment.
+\author{\IEEEauthorblockN{Author Name}
+\IEEEauthorblockA{6.7920 Reinforcement Learning: Foundations and Methods\\
+Massachusetts Institute of Technology\\
+Cambridge, MA, USA}}
+
+\maketitle
+
+\begin{abstract}
+A robot policy learned by imitating demonstrations works well only under the conditions the demonstrations were
+collected in. When the world changes---the table becomes slippery, the motors respond late, the camera estimate
+of an object becomes noisy---success drops, and collecting new demonstrations is often impractical. We study
+\emph{residual reinforcement learning}: keep the imitation policy frozen and train, with Proximal Policy
+Optimization (PPO), a small bounded correction that is added to its actions in the changed world. On the
+FetchPush task we define eight dynamics shifts in four families (friction, mass, action delay and observation
+noise) and compare seven methods over 195 training runs and 500 held-out episodes per evaluation: a scripted
+controller, behavior cloning (BC), BC retrained on demonstrations from the shifted world, BC plus a residual, PPO
+from scratch, and ``engineered'' versions of the last two that add a start-state curriculum, a shaped reward and
+task-aligned features. With the same budget of two million environment steps, the residual raises BC's nominal
+success from 0.45 to 0.67, and to 0.76 with the engineered additions, and it is the best learned method under
+every friction, mass and one-step-delay shift, with a seed-to-seed standard deviation of at most 0.04. Plain PPO from scratch
+never learns to push (0.06, the rate of episodes that start solved); the engineered version learns but varies
+from 0.11 to 0.62 across shifts with a seed spread of up to 0.31. Deploying policies trained under nominal
+dynamics on the shifted worlds shows that the residual's gains under friction and delay come from adaptation
+(+13 to +25 points), whereas mass is not a meaningful shift for this task. Under observation noise the residual
+inherits BC's weakness, and engineered PPO from scratch is the better choice.
+\end{abstract}
+
+\begin{IEEEkeywords}
+reinforcement learning, residual policy learning, behavior cloning, PPO, robustness, dynamics shift, manipulation
+\end{IEEEkeywords}
+
+%=====================================================================================================================
+\section{Introduction}
+%=====================================================================================================================
+
+Imitation learning is the most direct way to obtain a robot manipulation policy: record an expert doing the task,
+then fit a neural network that maps what the robot observes to what the expert did. This approach, behavior
+cloning (BC)~\cite{pomerleau1989alvinn}, needs no reward function and no trial-and-error in the real world. Its
+weakness is equally well known: a cloned policy only imitates; it has no notion of \emph{why} an action is good.
+When conditions differ from the demonstrations---a block that slides further on a slippery table, a controller
+that executes commands a fraction of a second late, a perception system that reports a jittery object
+position---the cloned policy makes small errors that compound, and success collapses~\cite{ross2011dagger}.
+
+Reinforcement learning (RL) addresses exactly this weakness: an RL agent improves its behavior from the
+consequences of its own actions, in whatever world it finds itself. But RL from scratch is notoriously
+sample-hungry in manipulation, especially when the only feedback is a sparse ``success or not'' signal: a random
+policy almost never pushes a block to a goal, so it almost never sees a reward to learn from.
+
+\emph{Residual RL}~\cite{silver2018residual,johannink2019residual} combines the two. A base policy---here the
+frozen BC policy---proposes an action, and an RL policy learns a small correction that is added to it:
+\begin{equation}
+a_t = \operatorname{clip}\!\big(\ab(s_t) + \alpha\, u_t,\; -1,\; 1\big),\qquad u_t \sim \pi_\theta(\cdot \mid s_t, \ab(s_t)).
+\label{eq:residual}
+\end{equation}
+Because the base policy already succeeds some of the time, the RL agent starts from a competent behavior rather
+than from random flailing; because the correction is learned in the changed world, it can compensate for what
+the demonstrations did not cover. The scale $\alpha$ bounds how far the correction can move the action.
+
+This paper asks a practical question: \textbf{when the dynamics change after demonstrations were collected, is it
+better to correct the old policy with residual RL, to collect new demonstrations, or to train a fresh policy with
+RL?} And, when residual RL helps, \textbf{is it actually adapting to the shift, or is it just a better policy
+overall?} We answer these questions empirically on FetchPush~\cite{plappert2018fetch}, a standard simulated
+pushing task, under eight controlled dynamics shifts.
+
+\textbf{Contributions.}
+\begin{itemize}
+\item A controlled benchmark of eight dynamics shifts in four families (friction, mass, action delay, observation
+noise) on FetchPush, with a shared held-out evaluation set of 500 episodes so that every method is scored on
+identical initial states and goals (Section~\ref{sec:setup}).
+\item A comparison of seven methods, four of them PPO methods trained with five seeds each, under an equal budget of two million
+environment steps per PPO run (Sections~\ref{sec:methods}--\ref{sec:results}).
+\item A recipe that makes PPO from scratch learn the task at all---a start-state curriculum, a contact-point push
+reward, a bounded actor and observations in a task-aligned frame---and its effect when applied to the residual
+too (Section~\ref{sec:engineered}).
+\item A zero-shot transfer control that separates \emph{adaptation} from \emph{general competence}: every policy
+trained under nominal dynamics is also deployed, without training, on every shift (Section~\ref{sec:transfer}).
+\end{itemize}
+
+\textbf{Main findings.} (1) Residual PPO turns a 45\%-successful BC policy into a 67\% (plain) or 76\%
+(engineered) policy, and is the best learned method on friction, mass and one-step-delay shifts, with very low
+variance across seeds. (2) Residual RL genuinely adapts: under low friction and action delay the policy trained in
+the shifted world beats the nominal policy deployed there by 13--25 points. (3) The residual is limited by its
+prior: when BC itself fails, as under observation noise, a bounded correction cannot rescue it, and a carefully
+engineered PPO from scratch is better. (4) Without that engineering, PPO from scratch with a sparse reward does
+not learn to push at all within the budget.
+
+%=====================================================================================================================
+\section{Background and Related Work}
+%=====================================================================================================================
+
+\subsection{Behavior cloning}
+BC treats imitation as supervised regression: given demonstration pairs $(s, a^\star)$, minimize
+$\mathbb{E}\,\|\pi(s) - a^\star\|^2$. It is simple and data-efficient, but the learned policy is only reliable
+on the distribution of states the expert visited. Small action errors lead the robot into unfamiliar states where
+errors grow, a compounding effect analyzed by Ross et al.~\cite{ross2011dagger}. A dynamics shift makes this
+worse: even a perfect imitation of the expert's \emph{actions} produces different \emph{outcomes} when the physics
+differ, so the robot leaves the demonstrated state distribution immediately.
+
+\subsection{Policy gradients and PPO}
+RL optimizes the expected return $J(\theta) = \mathbb{E}_{\pi_\theta}\big[\sum_t \gamma^t r_t\big]$ directly.
+Policy-gradient methods estimate $\nabla_\theta J$ from sampled episodes, weighting the log-probability of each
+action by an \emph{advantage} $\hat A_t$, an estimate of how much better that action was than the policy's
+average behavior in that state. We compute advantages with generalized advantage estimation
+(GAE)~\cite{schulman2016gae}, using a learned value function (the \emph{critic}). Proximal Policy Optimization
+(PPO)~\cite{schulman2017ppo} makes several gradient steps on each batch of experience while keeping the new policy
+close to the one that collected the data, by maximizing the clipped objective
+\begin{equation}
+L(\theta) = \mathbb{E}_t\Big[\min\big(\rho_t \hat A_t,\; \operatorname{clip}(\rho_t, 1-\epsilon, 1+\epsilon)\hat A_t\big)\Big],
+\end{equation}
+where $\rho_t = \pi_\theta(a_t\mid s_t)/\pi_{\theta_{\mathrm{old}}}(a_t\mid s_t)$. PPO is the default
+on-policy algorithm in robot learning; our implementation follows CleanRL~\cite{huang2022cleanrl} and the
+ManiSkill baseline~\cite{tao2024maniskill3}, and its design choices are informed by the large-scale study of
+Andrychowicz et al.~\cite{andrychowicz2021matters}.
+
+\subsection{Residual policy learning}
+Residual policy learning~\cite{silver2018residual} and residual RL~\cite{johannink2019residual} learn an additive
+correction to a fixed controller, which may be hand-designed or, as here and in~\cite{alakuijala2021residual},
+learned from demonstrations. Ankile et al.~\cite{ankile2024resip} recently showed that a PPO residual on top of a
+BC policy can make imitation policies precise enough for multi-part assembly. Two design choices recur in this
+line of work and are central to ours: (i) the residual network's output layer is initialized at zero, so training
+starts exactly at the base policy and never begins by destroying it; and (ii) the correction is scaled by a small
+$\alpha$, which makes exploration local to the base behavior. Our study differs from prior work in its focus: we
+hold the task fixed and vary the \emph{dynamics} systematically, and we compare against strong alternatives,
+including new demonstrations and an engineered RL-from-scratch baseline.
+
+\subsection{Robustness to dynamics shift}
+A common alternative to adapting after the fact is to train for robustness up front, by randomizing simulator
+parameters such as friction and mass during training~\cite{tobin2017domain,peng2018dynamics}. Randomization
+requires access to a simulator and a guess at the range of conditions; adaptation, the setting we study, assumes
+instead that the robot can collect experience in the changed world itself. Our zero-shot transfer evaluation
+(Section~\ref{sec:transfer}) measures how robust each nominally-trained policy is without any adaptation.
+
+\subsection{Making exploration tractable}
+Sparse-reward manipulation is hard for RL because informative rewards are rare. Hindsight relabeling solves this
+for off-policy goal-conditioned learning~\cite{andrychowicz2017her}. For on-policy methods two tools are common:
+\emph{reward shaping}, which adds intermediate rewards (ideally potential-based, so the optimal policy is
+unchanged~\cite{ng1999shaping}), and \emph{start-state curricula}, which begin training from states close to
+success and move the start further away as the agent improves~\cite{florensa2017reverse,salimans2018montezuma}.
+Our engineered baselines use both.
+
+%=====================================================================================================================
+\section{Problem Setup}
+\label{sec:setup}
+%=====================================================================================================================
+
+\subsection{Task: FetchPush}
+FetchPush~\cite{plappert2018fetch} is a MuJoCo~\cite{todorov2012mujoco} simulation of a 7-DoF Fetch arm with a
+closed gripper and a 5\,cm block on a table (Fig.~\ref{fig:frames}). In each episode the block and a goal position
+are drawn at random on the table, and the robot must push the block to the goal. We use the Gymnasium
+Robotics~\cite{towers2024gymnasium} version (\texttt{FetchPush-v4}).
+
+\textbf{Observation.} A 28-dimensional vector: gripper position and velocity, block position, rotation and
+velocities, the block's position relative to the gripper, finger state, and the 3-D goal.
+
+\textbf{Action.} A 4-dimensional vector in $[-1,1]^4$: a desired displacement of the gripper in $x,y,z$
+(scaled to at most 5\,cm per step by the environment) and a gripper command that FetchPush ignores.
+
+\textbf{Episode and success.} Every episode lasts exactly 50 control steps (2\,s of simulated time); there is no
+early termination. An episode is a \emph{success} if the block is within 5\,cm of the goal \emph{at the final
+step}. We use success at the end rather than ``ever within 5\,cm'' because about 6\% of episodes start with the
+block already within 5\,cm of the goal, and a policy that does nothing scores 6\% under either metric; the
+end-of-episode metric at least requires the block to stay there.
+
+\textbf{Reward.} The standard sparse reward is $-1$ at every step until the block is within 5\,cm of the goal, and
+$0$ then. Unless stated otherwise, all methods are trained on this reward.
+
+\subsection{Dynamics shifts}
+We define eight shifted \emph{instances} in four families, each changing exactly one property of the world
+(Table~\ref{tab:shifts}). The nominal world is the unmodified simulator, in which all demonstrations are
+collected.
+
+\begin{table}[t]
+\caption{The dynamics shifts. Each instance changes one property of the nominal world.}
+\label{tab:shifts}
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Family & Instances & What changes \\
+\midrule
+Friction & $\times0.5$, $\times0.3$ & block--table sliding friction \\
+Mass & $\times2$, $\times3$ & block mass and inertia \\
+Delay & 1, 2 steps & each action executes $k$ steps late \\
+Obs.\ noise & $\sigma=1$, $2$\,cm & Gaussian noise on observed block position \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Friction} scales the sliding friction of both the table and the block. Because MuJoCo uses the larger of
+the two contacting geometries' frictions, this changes the block--table contact by exactly the given factor while
+leaving the finger--block contact unchanged. Low friction makes the block slide further after each push.
+\textbf{Mass} scales the block's mass and inertia. \textbf{Delay} queues actions so that the action chosen at step
+$t$ is executed at step $t+k$ (zeros are executed for the first $k$ steps); the policy therefore always reacts to
+a world it has already changed. \textbf{Observation noise} adds zero-mean Gaussian noise, redrawn every step, to
+the observed block position (and consistently to the block-relative-to-gripper vector, so the true position cannot
+be recovered by subtraction); the simulation itself is unaffected.
+
+\subsection{Evaluation protocol}
+Every policy is evaluated on the same 500 held-out episodes, each defined by a fixed random seed (seeds
+$2{,}000{,}000$ to $2{,}000{,}499$; training never uses these). The same seed produces the same block and goal
+placement and the same noise sequence for every method, so methods are compared on identical problems. Policies are
+evaluated deterministically (the mean action of stochastic policies). For a single policy we report a 95\% Wilson
+score interval~\cite{wilson1927}; with 500 episodes its half-width is at most $\pm0.044$. For methods trained with
+five seeds we report the mean and standard deviation over seeds of each seed's held-out success.
+
+%=====================================================================================================================
+\section{Methods}
+\label{sec:methods}
+%=====================================================================================================================
+
+Figure~\ref{fig:pipeline} shows how the methods fit together. All of them start from the same scripted expert and
+the same 100 nominal demonstrations.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{pipeline}
+\caption{The experimental pipeline. A scripted controller produces 100 successful nominal demonstrations, from
+which a BC policy $\pi_{\mathrm{BC}}$ is trained. For every shifted world $P_k$, we compare (ii) BC deployed
+unchanged, (iii) PPO from scratch on $P_k$, (iv) residual PPO on top of the frozen BC policy on $P_k$, and (v) BC
+retrained on 100 new demonstrations collected in $P_k$. BC's success $p_0(k)$ under each shift measures the quality
+of the prior that the residual starts from.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Scripted expert and demonstrations}
+The expert is a stateless proportional controller with three phases: move above a point 7\,cm behind the block
+(on the side away from the goal), descend to block height, and push toward the goal once lined up. Under nominal
+dynamics it succeeds in 98\% of held-out episodes. We record 100 \emph{successful} nominal episodes (5{,}050
+environment steps including failed attempts that were discarded). In pilot experiments, BC from 30 demonstrations
+reached only 25\% success and from 300 demonstrations 50\%; we use 100 (45\%).
+
+\subsection{Behavior cloning}
+The BC policy is a multilayer perceptron with two hidden layers of 256 ReLU units. Inputs are standardized with the
+demonstrations' mean and standard deviation, and outputs are clipped to $[-1,1]$. It is trained for 3{,}000 Adam
+steps (learning rate $10^{-3}$, batch 256) on the mean-squared error between its output and the expert's action.
+
+\subsection{BC on shifted demonstrations}
+A natural alternative to RL is to recollect demonstrations in the changed world. For each shifted instance we run
+the scripted expert under the shift, keep its first 100 successful episodes, and train a new BC policy on them with
+the same recipe. This method assumes that an expert is available under the shift---a strong assumption, and the
+scripted expert itself fails often under some shifts (48\% success at friction $\times0.3$; 8\% at 2\,cm noise).
+Its advantage is cost: collecting demonstrations took 5{,}000 to 60{,}000 environment steps, versus two million
+for each PPO run.
+
+\subsection{Residual PPO}
+\label{sec:residual}
+Residual PPO executes Eq.~\eqref{eq:residual} with $\alpha=0.1$. The residual policy is a Gaussian
+$\pi_\theta(u\mid \tilde s) = \mathcal{N}(\mu_\theta(\tilde s), \sigma^2 I)$ whose input $\tilde s$ is the
+running-normalized observation concatenated with the base action $\ab(s)$. Figure~\ref{fig:method} illustrates the
+control loop. Three details matter:
+
+\begin{itemize}
+\item \textbf{Zero-initialized output.} The final layer of $\mu_\theta$ is initialized to zero, so at the start of
+training $u$ has zero mean and the executed policy is exactly BC plus small exploration noise.
+\item \textbf{Small, fixed exploration.} The standard deviation is fixed at $\sigma = e^{-1}\approx0.37$; scaled by
+$\alpha$, the exploration noise on the executed action is about $0.037$, i.e.\ under 2\,mm of gripper motion per
+step. Exploration therefore stays close to the BC behavior, which is what makes the sparse reward informative: BC
+succeeds 45\% of the time, so roughly half the episodes in every batch carry a learning signal.
+\item \textbf{Critic warm-up.} The actor's learning rate ramps up linearly over the first five PPO iterations so
+that the critic, which starts random, can fit the returns of the BC policy before its (initially poor) advantage
+estimates are used to change the actor.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{method}
+\caption{Residual policy in the control loop. The frozen BC policy maps the observation to a base action; the
+residual network, trained by PPO, sees the observation and the base action and outputs a correction $u$ that is
+scaled by $\alpha$ and added before clipping. The residual's output layer starts at zero, so training starts at
+the BC policy.}
+\label{fig:method}
+\end{figure}
+
+\subsection{PPO from scratch}
+PPO from scratch uses the same code with a base policy of zero and $\alpha=1$, so the network's output is the
+action. Its exploration noise is larger and learned ($\sigma$ initialized to 1), as is standard when there is no
+prior behavior to stay close to.
+
+\subsection{Engineered variants}
+\label{sec:engineered}
+In pilot runs, PPO from scratch with the sparse reward never learned to push: its success stayed at 6\%, the rate of
+episodes that start solved. Two standard shaped rewards---the negative block--goal distance, and a staged reward
+that pays for reaching, descending behind the block and then pushing---did not fix this within two million
+steps. The underlying difficulty is geometric: the gripper usually starts on the \emph{goal side} of the block, so
+it must first go around the block, a long excursion that random exploration rarely produces and that a
+distance-based reward actively discourages. Because a fair comparison needs a from-scratch baseline that learns
+something, we developed, through a sequence of single-seed pilot runs under nominal dynamics, the following
+additions. We apply the same set to the residual, giving two ``engineered'' methods that differ only in the
+presence of the BC prior.
+
+\textbf{Start-state curriculum.} Before a training episode starts, with probability 0.75, a simple position
+controller lifts the gripper, carries it over the block and sets it down at block height 7--15\,cm from the
+block, at an angle $\phi \sim U(-\ell\pi, \ell\pi)$ from the point directly behind the block (opposite the goal).
+At curriculum level $\ell=0$ the gripper starts lined up behind the block and only has to push; at $\ell=1$ the
+angle is uniform and includes the usual start on the goal side. The level starts at 0 and rises by 0.05 whenever
+the training success rate on curriculum episodes in a batch reaches 0.6. Block, goal and dynamics are never
+changed, the remaining 25\% of episodes use the usual start, and evaluation always uses the usual start.
+
+\textbf{Contact-point push reward.} Let $c$ be the point 4.4\,cm behind the block center along the block-to-goal
+direction (the face the gripper should push), $d_c$ the gripper's distance to $c$, and $d_g$ the block's distance to
+the goal. The reward is 1 on success and otherwise
+\begin{equation}
+r = \tfrac14\Big[\big(1-\tanh 5d_c\big) + 3\,\mathbf{1}[d_c<3\,\mathrm{cm}]\,
+\big(\tfrac12(1-\tanh 5d_g) + \tfrac12(1-\tfrac{\min(d_g,\,0.3)}{0.3})\big)\Big].
+\end{equation}
+The first term teaches reaching the push point; the second, available only while in contact position, pays for
+moving the block toward the goal. Two lessons from the pilots shaped this form. A reach target 7\,cm behind the
+block (where the expert descends) taught the policy to \emph{park} there, because pushing moved it away from the
+target. And a purely $\tanh$-shaped block term is nearly flat beyond about 30\,cm, so the policy received almost no
+signal for the first centimeters of a long push. Adding the linear component and weighting the block term by 3,
+together with the task frame below, was the largest improvement: a single-seed pilot went from 15\% to 86\% nominal
+success (a second seed reached 45\%).
+
+\textbf{Bounded actor mean.} The Gaussian mean is passed through $\tanh$. Without it, 15--25\% of action
+components drifted to means outside $[-1,1]$, where every sample is clipped to the same action and PPO receives no
+gradient.
+
+\textbf{Task-frame features and actions.} We add the gripper's offset from the block, the block--goal distance,
+and the block and gripper velocities, all expressed in a frame whose $x$ axis points from the block to the goal,
+plus the block-to-goal vector and the fraction of the episode remaining. The policy's $x,y$ outputs are also
+interpreted in that frame. Every episode then looks like ``push forward,'' whatever the direction of the goal,
+which is how ManiSkill's PushCube task---solvable by PPO---is laid out~\cite{tao2024maniskill3}. The time feature
+lets the critic predict a return over a fixed 50-step horizon.
+
+\textbf{Other changes.} 100 parallel episodes per PPO batch instead of 40, and a learned exploration noise
+initialized at $\sigma=e^{-0.5}$.
+
+We stress that these choices were tuned on nominal dynamics with PPO from scratch; the shifted instances and the
+residual were not used to select them.
+
+%=====================================================================================================================
+\section{Experimental Design}
+\label{sec:design}
+%=====================================================================================================================
+
+\textbf{Grid.} Nine instances (nominal and eight shifts) $\times$ four PPO methods (residual, scratch, engineered
+scratch, engineered residual) $\times$ five seeds give 180 PPO runs. Three ablations of the residual on the
+hardest instance (2-step delay) with five seeds each add 15 runs: $\alpha=0.3$, $\alpha=1.0$, and no critic
+warm-up. Each PPO run trains in the shifted world for two million environment steps, i.e.\ 40{,}000 episodes. The
+scripted controller and BC are evaluated on all nine instances; BC on shifted demonstrations on the eight shifts.
+
+\textbf{Zero-shot transfer.} After training, each of the 20 PPO policies trained under
+nominal dynamics (four methods $\times$ five seeds) is evaluated, without further training, on each of the eight
+shifted instances (160 evaluations). Comparing these with the policies trained \emph{in} each shifted world
+separates adaptation from robustness.
+
+\textbf{Hyperparameters.} Table~\ref{tab:hparams} lists the PPO settings. They follow common defaults and were not
+tuned per method or instance. During training, the policy is evaluated every 20 iterations on 240 separate
+episodes to draw learning curves; all reported results use the final checkpoint on the held-out set.
+
+\begin{table}[t]
+\caption{PPO hyperparameters (shared unless noted).}
+\label{tab:hparams}
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Setting & Value \\
+\midrule
+Environment steps per run & $2\times10^6$ \\
+Episodes per batch & 40 (engineered: 100) \\
+Discount $\gamma$, GAE $\lambda$ & 0.99, 0.95 \\
+Epochs, minibatches per batch & 10, 8 \\
+Clip $\epsilon$, target KL & 0.2, 0.1 \\
+Actor / critic learning rate & $3\!\times\!10^{-4}$ / $10^{-3}$, cosine decay \\
+Actor warm-up & 5 iterations \\
+Networks & 2$\times$256 ReLU MLPs (actor, critic) \\
+Value loss coef., entropy coef. & 1.0, 0 \\
+Max.\ gradient norm & 1.0 \\
+Residual scale $\alpha$ & 0.1 (scratch: 1) \\
+Initial $\log\sigma$ & $-1$ fixed (scratch: 0, learned; \\
+ & \quad engineered: $-0.5$, learned) \\
+Reward normalization & $(r+1)$ / running std \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Compute.} All runs used a single 18\,GB laptop, two runs at a time with five simulator processes each;
+a pair of two-million-step runs took about 10.5 minutes, and the engineered grid about 8 hours.
+
+%=====================================================================================================================
+\section{Results}
+\label{sec:results}
+%=====================================================================================================================
+
+\subsection{How much does each method succeed?}
+Table~\ref{tab:main} is the central result: held-out success of all seven methods on all nine instances, ordered
+from the instance where BC does best to where it does worst.
+
+\begin{table*}[t]
+\caption{Held-out success at the end of the episode (500 episodes). Scripted, BC and retrained BC are single
+policies (95\% CI half-width $\le$0.044). PPO methods: mean $\pm$ standard deviation over five seeds, each trained
+in the instance's world for $2\times10^6$ steps. Bold: best learned method (excluding the scripted expert) when
+it leads by more than the seed spread.}
+\label{tab:main}
+\centering
+\small
+\begin{tabular}{@{}l ccc cccc@{}}
+\toprule
+ & \multicolumn{3}{c}{No RL} & \multicolumn{4}{c}{PPO (5 seeds)} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-8}
+Instance & Scripted & BC & BC, shifted demos & Residual & Scratch & Eng.\ scratch & Eng.\ residual \\
+\midrule
+friction $\times0.3$ & 0.48 & 0.47 & 0.48 & 0.66 $\pm$ .03 & 0.06 $\pm$ .00 & 0.11 $\pm$ .02 & \best{0.73 $\pm$ .02} \\
+mass $\times3$       & 0.99 & 0.46 & 0.45 & 0.68 $\pm$ .03 & 0.06 $\pm$ .00 & 0.50 $\pm$ .30 & \best{0.74 $\pm$ .02} \\
+nominal              & 0.98 & 0.45 & ---  & 0.67 $\pm$ .04 & 0.06 $\pm$ .00 & 0.51 $\pm$ .20 & \best{0.76 $\pm$ .01} \\
+mass $\times2$       & 0.98 & 0.45 & 0.50 & 0.65 $\pm$ .04 & 0.06 $\pm$ .00 & 0.62 $\pm$ .18 & \best{0.74 $\pm$ .02} \\
+friction $\times0.5$ & 0.89 & 0.44 & 0.61 & 0.68 $\pm$ .04 & 0.06 $\pm$ .01 & 0.31 $\pm$ .18 & \best{0.77 $\pm$ .03} \\
+delay 1              & 0.84 & 0.30 & 0.51 & 0.55 $\pm$ .04 & 0.06 $\pm$ .01 & 0.46 $\pm$ .20 & 0.57 $\pm$ .03 \\
+noise 1\,cm          & 0.42 & 0.16 & 0.24 & 0.38 $\pm$ .03 & 0.06 $\pm$ .00 & 0.51 $\pm$ .24 & 0.45 $\pm$ .02 \\
+delay 2              & 0.46 & 0.15 & 0.24 & 0.36 $\pm$ .03 & 0.06 $\pm$ .01 & 0.40 $\pm$ .16 & 0.37 $\pm$ .03 \\
+noise 2\,cm          & 0.08 & 0.07 & 0.06 & 0.12 $\pm$ .03 & 0.06 $\pm$ .00 & \best{0.46 $\pm$ .31} & 0.13 $\pm$ .01 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{The baselines define the problem.} Figure~\ref{fig:baselines} shows the methods that use no RL. The
+scripted expert is near-perfect under nominal, mass and moderate-friction conditions but fails under very low
+friction (it pushes as hard as usual, so the block plausibly slides past the goal), under two-step delay, and under noise.
+BC reaches only about 45\% even under nominal dynamics, and is barely affected by friction and mass, but falls to
+30\% and 15\% under delay and to 16\% and 7\% under noise. BC's success under each shift, which we write $p_0$, is
+the starting point of the residual. Retraining BC on demonstrations from the shifted world helps where the expert
+still works and the shift changes what the right action is (friction $\times0.5$: $0.44\to0.61$; delay 1:
+$0.30\to0.51$), but cannot exceed its own expert, and gives nothing where the expert fails.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{baselines}
+\caption{Methods without RL, per instance, with 95\% confidence intervals. BC's success $p_0$ is about 0.45 under
+friction and mass shifts and much lower under delay and observation noise. Retraining BC on shifted demonstrations
+helps only where the scripted expert still succeeds.}
+\label{fig:baselines}
+\end{figure}
+
+\textbf{Residual PPO improves on BC everywhere.} The plain residual adds 19 to 26 points over BC on every
+instance except 2\,cm noise (where BC is at 7\% and it adds 6), and its spread across seeds is small
+($\le0.04$). On the friction, mass and nominal instances it reaches 0.65--0.68, and it beats retrained BC on every
+instance---while needing no expert in the shifted world, at the price of far more interaction.
+
+\textbf{Plain PPO from scratch learns nothing.} With the sparse reward and the same budget, PPO from scratch stays
+at 0.06 on every instance, exactly the fraction of episodes that start solved. The episode stills in
+Fig.~\ref{fig:frames} (bottom row) show the typical behavior: the gripper moves but never touches the block.
+
+\textbf{Engineering helps both, but differently.} The engineered residual is the best learned method on all five
+friction, mass and nominal instances (0.73--0.77), with a seed spread of at most 0.03. The engineered PPO from
+scratch does learn to push---0.51 on nominal, against 0.06 without the additions---but its outcome depends heavily
+on the seed: under nominal dynamics its five seeds score between 0.15 and 0.72, and at friction $\times0.3$ all
+five fail (0.09 to 0.15). On the delay instances the two engineered methods are statistically tied.
+
+\textbf{Observation noise reverses the ranking.} At 2\,cm noise the engineered PPO from scratch outperforms
+everything else (0.46, against 0.13 for the engineered residual and 0.08 for the scripted expert), despite its large
+seed spread; at 1\,cm it also leads on average (0.51 against 0.45), but within that spread. We return to this in Section~\ref{sec:discussion}.
+
+\subsection{Is the residual adapting, or simply better?}
+\label{sec:transfer}
+A residual trained in the shifted world and scoring 0.74 under mass $\times3$ tells us nothing about adaptation if
+the residual trained under nominal dynamics would score 0.74 there too. Table~\ref{tab:transfer} and
+Fig.~\ref{fig:transfer} answer this by deploying the nominal-trained policies on every shift, without training.
+
+\begin{table}[t]
+\caption{Zero-shot transfer. Each cell: success of the policy trained under nominal dynamics and deployed on the
+instance $\rightarrow$ success of the policy trained on the instance (means over five seeds). Large positive
+differences mean training in the shifted world matters.}
+\label{tab:transfer}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Instance & Residual & Eng.\ residual & Eng.\ scratch \\
+\midrule
+friction $\times0.3$ & 0.45 $\to$ \best{0.66} & 0.55 $\to$ \best{0.73} & 0.59 $\to$ 0.11 \\
+friction $\times0.5$ & 0.62 $\to$ 0.68 & 0.69 $\to$ 0.77 & 0.59 $\to$ 0.31 \\
+mass $\times2$       & 0.65 $\to$ 0.65 & 0.76 $\to$ 0.74 & 0.51 $\to$ 0.62 \\
+mass $\times3$       & 0.67 $\to$ 0.68 & 0.76 $\to$ 0.74 & 0.51 $\to$ 0.50 \\
+delay 1              & 0.30 $\to$ \best{0.55} & 0.44 $\to$ \best{0.57} & 0.51 $\to$ 0.46 \\
+delay 2              & 0.14 $\to$ \best{0.36} & 0.21 $\to$ \best{0.37} & 0.35 $\to$ 0.40 \\
+noise 1\,cm          & 0.29 $\to$ 0.38 & 0.31 $\to$ 0.45 & 0.63 $\to$ 0.51 \\
+noise 2\,cm          & 0.10 $\to$ 0.12 & 0.10 $\to$ 0.13 & 0.38 $\to$ 0.46 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{transfer}
+\caption{Zero-shot versus adapted. Open markers: policy trained under nominal dynamics, deployed on the instance.
+Filled markers: policy trained on the instance. The line between them is what training in the shifted world adds
+(or removes). Gray ticks: BC alone, itself a nominal policy deployed zero-shot.}
+\label{fig:transfer}
+\end{figure}
+
+\textbf{Friction and delay: the residual adapts.} At friction $\times0.3$ and under both delays, the nominal residual
+loses its entire advantage over BC when deployed in the shifted world (0.45 against BC's 0.47 at friction
+$\times0.3$, 0.30 against 0.30 at 1-step delay, 0.14 against 0.15 at 2-step delay), and training in that world
+recovers 13--25 points. These are the shifts where the right action
+genuinely changes: on a slippery table the block must be pushed more gently or stopped earlier, and with delay the
+policy must anticipate where the gripper will be.
+
+\textbf{Mass: there is nothing to adapt to.} Nominal residual policies deployed with a 2$\times$ or 3$\times$
+heavier block succeed exactly as often as policies trained with it. The explanation is physical: the gripper is
+position-controlled, so a heavier block does not slow the arm, and Coulomb sliding friction decelerates a sliding
+block at a rate $\mu g$ that does not depend on mass. The scripted expert, likewise, is unaffected (0.98--0.99).
+The mass instances therefore test general competence, not adaptation, and should not be counted as evidence that
+residual RL handles dynamics shift.
+
+\textbf{PPO from scratch: training in the shifted world can hurt.} For the engineered PPO from scratch the
+direction is often reversed: the nominal policy deployed at friction $\times0.3$ succeeds 59\% of the time, while
+policies trained there from scratch reach only 11\%. The learned pushing skill transfers; what fails is
+\emph{learning} it in the harder world. We did not diagnose why; a plausible cause is that on a slippery table early,
+clumsy pushes send the block far past the goal, so the push reward rarely pays off consistently. The residual does not have this problem because it never has to discover pushing.
+
+\subsection{Does the quality of the prior decide the outcome?}
+Figure~\ref{fig:p0gain} plots, for each instance, BC's success $p_0$ against the plain residual's final success.
+All points lie well above the diagonal, i.e.\ the residual always improves on its prior, and the final success
+broadly increases with $p_0$: instances where BC succeeds about 45\% of the time end at 0.65--0.68, those
+with $p_0\approx0.15$ end at 0.36--0.38, and 2\,cm noise ($p_0=0.07$) ends at 0.12. The absolute gain is a
+fairly constant 0.19--0.26 for priors between 0.15 and 0.47, and drops to 0.06 when the prior is very poor---the
+bounded correction cannot turn a policy that rarely succeeds into one that usually does, partly because a
+rarely-successful prior gives the sparse reward little to work with.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{p0_gain}
+\caption{Prior quality versus outcome for the plain residual. Each point is one instance (mean over five seeds;
+bars span the seeds). Points above the dotted diagonal are improvements over BC.}
+\label{fig:p0gain}
+\end{figure}
+
+\subsection{Learning dynamics}
+Figure~\ref{fig:curves} shows in-training success over the two million steps. Both residual methods start at
+BC's level and improve steadily, with narrow bands across seeds. The engineered PPO from scratch starts at zero,
+takes several hundred thousand steps before success rises, and has wide bands: some seeds learn quickly, others
+late or not at all. Plain PPO from scratch is flat. No method's mean reached the 80\% target on any instance
+(a few individual seeds touched it in the noisier in-training evaluation); the residual curves were still rising at
+two million steps, so longer training would likely help them.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{curves}
+\caption{Learning curves per instance (in-training evaluation on 240 episodes, separate from the held-out set, so
+compare each curve with its own start; mean and range over five seeds). Dots at the end: held-out score of the final policy. Horizontal lines: BC and the scripted
+expert on the held-out set. Gray line: 80\% target.}
+\label{fig:curves}
+\end{figure*}
+
+\subsection{Ablations: correction scale and critic warm-up}
+On the hardest instance (2-step delay, $p_0=0.15$), Table~\ref{tab:ablation} varies the two main design choices of
+the residual. A larger scale lets the correction move the action further but also makes exploration noisier:
+$\alpha=0.3$ performs the same as $\alpha=0.1$ with noticeably jerkier motion, while $\alpha=1.0$---where the
+correction can override BC entirely---collapses to 0.09, worse than BC alone: with noise of the same size as the
+action, the policy quickly leaves the region where BC succeeds and the sparse reward disappears. Removing the
+critic warm-up made no measurable difference here.
+
+\begin{table}[t]
+\caption{Residual ablations at 2-step delay (five seeds). Residual norm: mean $\|\alpha u\|$ per step; jerk: mean
+norm of the second difference of the commanded motion (lower is smoother).}
+\label{tab:ablation}
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Variant & Success & Residual norm & Jerk \\
+\midrule
+BC alone ($p_0$) & 0.15 & 0 & --- \\
+$\alpha=0.1$, warm-up (main) & \best{0.36 $\pm$ .03} & 0.25 & 0.58 \\
+$\alpha=0.3$ & 0.35 $\pm$ .04 & 0.71 & 0.80 \\
+$\alpha=1.0$ & 0.09 $\pm$ .01 & 2.28 & 1.28 \\
+no critic warm-up & 0.36 $\pm$ .03 & 0.23 & 0.57 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Motion quality}
+Success is not the only property a deployed policy needs; erratic motion wears hardware and is unsafe.
+Figure~\ref{fig:jerk} reports jerk, the size of the second difference of the commanded motion. Residual policies
+move nearly as smoothly as BC (nominal jerk: BC 0.24, scripted 0.22, residual 0.34, engineered residual 0.26),
+because the correction is small. Plain PPO from scratch is six to seventeen times jerkier than BC (1.4 to 4.1), the
+signature of a policy that never converged to a coherent motion. Under observation noise every method that reacts to the noisy block estimate becomes jerkier.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{jerk}
+\caption{Motion quality: jerk per instance and method (mean over seeds; lower is smoother).}
+\label{fig:jerk}
+\end{figure}
+
+\subsection{What successes and failures look like}
+Figure~\ref{fig:frames} shows four held-out episodes, replayed with the evaluation's seeds. The engineered residual's
+typical success is a direct, controlled push. Its most common failure, which our pilot diagnostics found in about
+half of its failed episodes, is an \emph{overshoot}: the block passes within 5\,cm of the goal and keeps sliding.
+The bound $\alpha$ limits how much the residual can slow down a BC policy that pushes too hard. The engineered PPO
+from scratch rarely overshoots; its failures typically stop a few centimeters short. Plain PPO from scratch never
+makes contact.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{frames}
+\caption{Held-out episodes under nominal dynamics at steps 0, 15, 30 and 50 (red sphere: goal). Rows 1--2: the
+engineered residual succeeds with a direct push, and fails by pushing the block past the goal. Row 3: the
+engineered PPO from scratch succeeds. Row 4: plain PPO from scratch never touches the block. Videos of a success and
+a failure for every method accompany the code.}
+\label{fig:frames}
+\end{figure*}
+
+%=====================================================================================================================
+\section{Discussion}
+\label{sec:discussion}
+%=====================================================================================================================
+
+\textbf{When should one use a residual?} The residual is attractive when a reasonable imitation policy exists and
+the shift changes \emph{how} to act rather than \emph{what} the robot perceives. Under friction and delay it adapts
+reliably---every one of its seeds improves, and its spread is a tenth of that of PPO from scratch---without requiring
+an expert in the new world. Reliability matters in practice: a method whose seeds range from 0.15 to 0.72 must be
+run several times and selected, which multiplies its real cost.
+
+\textbf{The prior is both the strength and the limit.} The small scale $\alpha$ is what makes the residual
+sample-efficient and safe, since exploration stays near a behavior that already succeeds. The same bound is why
+it inherits BC's failure modes. Under observation noise BC's actions are wrong \emph{because its inputs are wrong};
+the residual sees the same noisy inputs and can only nudge the action by $\pm0.1$. The engineered PPO from scratch,
+whose observations include velocities and task-frame features and whose actions are unconstrained, learns a
+behavior that tolerates the noise better. The ablation shows that simply enlarging $\alpha$ is not a fix: at
+$\alpha=1$ exploration destroys the prior. A natural direction is to let the scale or the residual's input depend
+on state, or to filter the observation (e.g.\ with a recurrent policy) before the base policy sees it.
+
+\textbf{New demonstrations versus RL.} Retraining BC on shifted demonstrations is 30 to 400 times cheaper in
+environment interaction than a PPO run, and helps under friction $\times0.5$ and one-step delay. But it is bounded
+by the expert's own success under the shift and by BC's imitation gap (BC reaches only 45\% even with a 98\%
+expert). The residual exceeded retrained BC on every instance.
+
+\textbf{Mass is a cautionary example.} Had we not run the zero-shot control, the mass rows of
+Table~\ref{tab:main} would have looked like successful adaptation. Benchmarks of robustness to ``dynamics shift''
+should check that each shift actually changes the optimal behavior.
+
+\textbf{Making PPO from scratch work took engineering that the residual did not need.} The curriculum, reward and
+features were each necessary in our pilots, and the most effective change---rescaling the block term of the
+reward---is the kind of detail that is hard to anticipate. The BC prior provides much of what this engineering
+provides: a behavior that reaches the block and pushes in roughly the right direction.
+
+%=====================================================================================================================
+\section{Limitations}
+%=====================================================================================================================
+
+\begin{itemize}
+\item \textbf{One task, one simulator.} All results are on FetchPush in MuJoCo; pushing is a short, low-dimensional
+task, and conclusions may differ for longer-horizon or contact-rich tasks or on real hardware.
+\item \textbf{One BC policy.} The residual results depend on a single BC policy (one demonstration set, one seed). A
+different prior would shift all residual numbers.
+\item \textbf{Budget and tuning.} Every PPO run had two million steps and untuned, shared hyperparameters; no method
+reached 80\%, and the residual curves were still rising. The engineered additions were tuned on nominal dynamics
+with PPO from scratch, which, if anything, favors the from-scratch baseline.
+\item \textbf{Five seeds.} With five seeds, differences smaller than about 0.05 between the residual methods, and
+much larger ones for the high-variance engineered scratch method, are not conclusive.
+\item \textbf{Single shifts.} Each instance changes one property; combinations of shifts were not studied.
+\end{itemize}
+
+%=====================================================================================================================
+\section{Conclusion}
+%=====================================================================================================================
+
+We studied how to recover a behavior-cloned pushing policy after the dynamics change. A small, zero-initialized
+residual trained with PPO in the changed world reliably improves on the cloned policy, beats retraining on new
+demonstrations, and---unlike PPO from scratch---needs neither a shaped reward nor a curriculum to learn at all. A
+zero-shot transfer control shows that these gains come from adaptation under friction and delay shifts, while mass
+shifts barely affect a position-controlled pusher. The residual's main limitation is its prior: when the cloned
+policy fails because its observations are corrupted, a bounded correction cannot rescue it, and a carefully
+engineered policy trained from scratch does better. Residual RL is therefore a strong default when a reasonable
+prior exists and the shift is in the physics, and a poor one when the shift is in perception.
+
+\section*{Acknowledgment}
+The code base is adapted from a 6.4210 team project, which builds on the ManiSkill PPO
+baseline~\cite{tao2024maniskill3}, itself derived from CleanRL~\cite{huang2022cleanrl}, and on
+ResiP~\cite{ankile2024resip}.
+
+%=====================================================================================================================
+\section*{Appendix: Reproducing the Results}
+%=====================================================================================================================
+
+All experiments are run by one resumable script. \texttt{bash experiments.sh smoke} checks the full pipeline in a
+few minutes with tiny settings; \texttt{NAME=<name> bash experiments.sh local} runs, in order: demonstration
+collection and BC; the scripted and BC baselines on every instance; BC on shifted demonstrations; the 195 PPO runs;
+the 160 zero-shot evaluations; and the analysis and figures, all written to \texttt{experiments/<name>/}.
+\texttt{videos.py} replays a held-out success and failure of every method from the evaluation results.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

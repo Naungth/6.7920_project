@@ -5,8 +5,11 @@
 #     bash experiments.sh local      # run everything on this machine, then analyze.py and plots.py
 #     NAME=<name> bash experiments.sh local    # resume (or start) the experiment <name>
 #     NAME=<name> bash experiments.sh cluster  # print sbatch lines for the PPO runs (run "prep" and "baselines" first)
-#     NAME=<name> bash experiments.sh prep|baselines|retrain|train|report|check    # one stage locally
+#     NAME=<name> bash experiments.sh prep|baselines|retrain|train|transfer|report|check    # one stage locally
 #     bash experiments.sh smoke      # every stage with tiny settings in a temporary directory: the end-to-end check
+#
+# The transfer stage (part of local) evaluates, without training, every PPO policy trained at nominal on every
+# shifted instance: zero-shot deployment, to set against the policies trained under each shift.
 #
 # Every experiment has its own folder, experiments/<NAME>/ next to this script (EXPERIMENTS to put them elsewhere),
 # holding its runs/, results/, logs/ and figures/, and settings.txt with the settings and code version of each
@@ -29,6 +32,7 @@ EVAL_EPISODES=${EVAL_EPISODES:-240}
 HELD_OUT=${HELD_OUT:-500}
 HARD=${HARD:-delay2}
 BC=runs/bc.pt
+TRANSFER="res scratch engscratch engres"  # the PPO methods the transfer stage evaluates zero-shot
 export PYTHONWARNINGS=ignore OMP_NUM_THREADS=1
 
 # name:flags; plain arrays, since macOS ships bash 3
@@ -114,6 +118,27 @@ train() {
   joblist | sed 's/[[:space:]]*$//' | xargs -P "$JOBS" -L 1 bash "$HERE/experiments.sh" one
 }
 
+transfer() {  # zero-shot: every PPO policy trained at nominal, evaluated (not trained) on every shifted instance
+  for s in $(seq 1 "$SEEDS"); do
+    for method in $TRANSFER; do
+      run=${method}_nominal_s$s
+      [ -f "runs/$run/last_ckpt.pt" ] || continue
+      for i in "${INSTANCES[@]}"; do
+        name=${i%%:*} flags=${i#*:}
+        [ "$name" = nominal ] && continue
+        out="results/transfer_${run}_$name.json"
+        [ -f "$out" ] && continue
+        if $PY "$HERE/evaluate.py" --checkpoint "runs/$run/last_ckpt.pt" $flags --num-episodes "$HELD_OUT" $LOCAL \
+             --out "$out" >> "logs/transfer_$run.log" 2>&1; then
+          echo "$(date +%H:%M) done  transfer $run -> $name: $(grep success_at_end "logs/transfer_$run.log" | tail -1)"
+        else
+          echo "$(date +%H:%M) FAILED transfer $run -> $name, see logs/transfer_$run.log"
+        fi
+      done
+    done
+  done
+}
+
 report() {
   $PY "$HERE/analyze.py" --threshold "${THRESHOLD:-0.8}" --out results/summary.csv --methods results/methods.csv
   $PY "$HERE/plots.py" --out figures
@@ -140,11 +165,11 @@ enter() {  # move into this experiment's folder, creating it, and record how it 
 
 EXPERIMENTS=${EXPERIMENTS:-$HERE/experiments}
 case "${1:-}" in
-  local|train|prep|baselines|retrain|report|check|cluster) enter "$1" ;;
+  local|train|prep|baselines|retrain|transfer|report|check|cluster) enter "$1" ;;
 esac
 
 case "${1:-}" in
-  local) lock; prep; baselines; retrain; train; report ;;
+  local) lock; prep; baselines; retrain; train; transfer; report ;;
   train) lock; train ;;
   smoke)  # a few minutes and about 1 GB; touches nothing outside a temporary directory
     dir=${SMOKE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/push_smoke.XXXXXX")}
@@ -162,7 +187,17 @@ case "${1:-}" in
     while read -r name seed _; do
       [ -f "results/${name}_s$seed.json" ] || { echo "missing results/${name}_s$seed.json"; missing=1; }
     done < <(joblist)
+    for s in $(seq 1 "$SEEDS"); do
+      for method in $TRANSFER; do
+        for i in "${INSTANCES[@]}"; do
+          name=${i%%:*}
+          f="results/transfer_${method}_nominal_s${s}_$name.json"
+          [ "$name" = nominal ] || [ -f "$f" ] || { echo "missing $f"; missing=1; }
+        done
+      done
+    done
     [ $missing = 0 ] && echo "all outputs present" || exit 1 ;;
+  transfer) lock; transfer ;;
   prep|baselines|retrain|report) "$1" ;;
   one) shift; one "$@" ;;
   cluster)
@@ -170,5 +205,5 @@ case "${1:-}" in
     joblist | awk '$2 == 1' | while read -r name seed flags; do
       echo "cd $PWD && mkdir -p logs && CODE=$HERE NAME=$name FLAGS=\"$COMMON $flags\" sbatch --array=1-$SEEDS $HERE/cluster/train.sbatch"
     done ;;
-  *) sed -n '2,18p' "$0"; exit 1 ;;
+  *) sed -n '2,21p' "$0"; exit 1 ;;
 esac

@@ -7,6 +7,7 @@ baselines   BC and scripted success per instance, easy to hard (the p0 of each i
 curves      held-out-style learning curves per instance: residual, from scratch, BC and scripted references
 p0_gain     BC success p0 against what residual PPO adds, one point per instance
 jerk        motion quality per instance and method
+transfer    each PPO method trained at nominal and deployed zero-shot on a shift, against trained on the shift
 method      diagram of the residual policy in the control loop
 pipeline    diagram of the experiment, from demos to the analysis
 """
@@ -25,7 +26,7 @@ import numpy as np
 import tyro
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-from analyze import METHOD_NAMES, METHODS, key, load_baselines, method_of, read_curve, where
+from analyze import METHOD_NAMES, METHODS, PPO_METHODS, key, load_baselines, method_of, read_curve, where
 from envs import describe, shift_of
 
 # fixed per method, never by rank. In METHODS order (bc, retrain, residual, scratch, eng_scratch, eng_residual;
@@ -83,11 +84,12 @@ def load(args):
         cfg = json.loads((d / "args.json").read_text())
         group = re.sub(r"_s\d+$", "", d.name)
         shift = shift_of(cfg)
-        g = runs.setdefault(group, dict(kind=method_of(cfg), shift=shift,
-                                        alpha=cfg["residual_scale"], curves=[], final=[]))
+        g = runs.setdefault(group, dict(kind=method_of(cfg), shift=shift, alpha=cfg["residual_scale"],
+                                        curves=[], final=[], transfer=defaultdict(list)))
         g["curves"].append(read_curve(curve))
-        if (row := held_out.get((where(d), key(shift)))) is not None:
-            g["final"].append(row)
+        for (where_, k), row in held_out.items():
+            if where_ == where(d):  # the run's own shift, or deployed zero-shot on another (experiments.sh transfer)
+                (g["final"] if k == key(shift) else g["transfer"][k]).append(row)
     return baselines, runs
 
 
@@ -236,7 +238,7 @@ def fig_curves(baselines, runs, args):
         ax.set_ylabel("success at episode end")
     for ax in axes[-1]:
         ax.set_xlabel("env steps (M)")
-    fig.text(0.01, -0.04, "Lines: in-training eval (120 episodes, not the held-out set; compare with their own start), "
+    fig.text(0.01, -0.04, "Lines: in-training eval (separate episodes, not the held-out set; compare with their own start), "
              "mean and range over seeds.\nDots and reference lines: held-out eval (500 episodes). Gray line: 80% target.",
              fontsize=6, color=MUTED)
     fig.tight_layout()
@@ -386,6 +388,52 @@ def fig_pipeline(args):
     save(fig, args.out, "pipeline", args.formats)
 
 
+def fig_transfer(baselines, runs, args):
+    """per shifted instance and PPO method: the policy trained at nominal, deployed zero-shot (open marker), against
+    the policy trained on the instance (filled), means over seeds; a gray tick for BC alone, also zero-shot"""
+    groups = main_groups(runs)
+    nominal = key(shift_of({}))
+    ks = [k for k in instances(baselines) if k != nominal]
+    methods = [m for m in PPO_METHODS if any(groups.get(nominal, {}).get(m, {}).get("transfer", {}).get(k)
+                                             for k in ks)]
+    if not methods:
+        return
+    h = 0.8 / len(methods)
+    fig, ax = plt.subplots(figsize=(4.6, h * len(methods) * len(ks) * 0.62 + 1.0))
+    for j, k in enumerate(ks):
+        if (b := baselines["bc"].get(k)) is not None:
+            ax.plot([b["success_at_end"]] * 2, [j - 0.42, j + 0.42], color=COLOR["scripted"], lw=1.2,
+                    solid_capstyle="butt", zorder=1)
+        for i, m in enumerate(methods):
+            y = j + (i - (len(methods) - 1) / 2) * h
+            zero = groups[nominal][m]["transfer"].get(k, [])
+            trained = groups.get(k, {}).get(m)
+            if not zero:
+                continue
+            z = np.mean([r["success_at_end"] for r in zero])
+            t = np.mean([r["success_at_end"] for r in trained["final"]]) if trained and trained["final"] else None
+            if t is not None:
+                ax.plot([z, t], [y, y], color=COLOR[m], lw=1.6, alpha=0.6, zorder=2)
+                ax.plot(t, y, "o", ms=5, color=COLOR[m], mec="white", mew=0.8, zorder=4)
+            ax.plot(z, y, "o", ms=5, mfc="white", mec=COLOR[m], mew=1.4, zorder=3)
+            ax.text(max(z, t or 0) + 0.015, y, f"{z:.2f}" + (f" → {t:.2f}" if t is not None else ""),
+                    va="center", fontsize=5.5, color=MUTED)
+    handles = [plt.Line2D([], [], marker="o", ls="", color=COLOR[m], label=LABEL[m]) for m in methods]
+    handles += [plt.Line2D([], [], marker="o", ls="", mfc="white", mec=INK, mew=1.2,
+                           label="open: trained at nominal, deployed here"),
+                plt.Line2D([], [], marker="o", ls="", color=INK, label="filled: trained here"),
+                plt.Line2D([], [], color=COLOR["scripted"], lw=1.2, label="BC alone")]
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=2)
+    ax.set_yticks(range(len(ks)), [label_of(k) for k in ks])
+    ax.set_ylim(len(ks) - 0.5, -0.5)
+    ax.set_xlim(0, 1.1)
+    ax.set_xlabel("held-out success at episode end (500 episodes, mean of seeds)")
+    ax.grid(axis="y", visible=False)
+    fig.text(0.01, -0.02, "Labels: zero-shot → trained on the shift. The gap is what training under the shift adds "
+             "over deploying the nominal policy. Instances sorted by BC success.", fontsize=5.5, color=MUTED, wrap=True)
+    save(fig, args.out, "transfer", args.formats)
+
+
 def main(args):
     style()
     Path(args.out).mkdir(parents=True, exist_ok=True)
@@ -400,6 +448,7 @@ def main(args):
     fig_curves(baselines, runs, args)
     fig_p0_gain(baselines, runs, args)
     fig_jerk(baselines, runs, args)
+    fig_transfer(baselines, runs, args)
 
 
 if __name__ == "__main__":

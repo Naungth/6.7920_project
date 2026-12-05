@@ -3,7 +3,9 @@
 uv run python analyze.py --runs runs --results results --out results/summary.csv --methods results/methods.csv
 
 --methods writes the held-out success of every method on every instance, one row per instance: the scripted
-controller, BC, BC retrained on shifted demos, BC + residual PPO, and PPO from scratch with each reward.
+controller, BC, BC retrained on shifted demos, BC + residual PPO, and PPO from scratch with each reward. For each
+PPO method, <method>_zeroshot is the policy trained at nominal deployed on the instance without further training
+(experiments.sh transfer), against <method>, the policy trained on the instance.
 
 Runs are grouped by name without the trailing _s<seed>. Steps to threshold come from each run's eval.jsonl
 (in-training evaluation, 120 episodes, so noisy). p0 is the held-out success_at_end of the BC policy the run
@@ -71,6 +73,7 @@ METHODS = ("scripted", "bc", "retrain", "residual", "scratch", "eng_scratch", "e
 METHOD_NAMES = dict(scripted="Scripted", bc="BC alone", retrain="BC on shifted demos", residual="BC + residual PPO",
                     scratch="PPO from scratch", eng_scratch="PPO from scratch, engineered",
                     eng_residual="BC + residual PPO, engineered")
+PPO_METHODS = ("residual", "scratch", "eng_scratch", "eng_residual")
 
 
 def method_of(cfg):
@@ -152,10 +155,27 @@ def summarize(args):
     return rows
 
 
+def zero_shot(results_dir):
+    """zero[(method, shift key)] = held-out success of each seed's policy trained at nominal, deployed under the
+    shift without training (ablations left out)"""
+    zero = defaultdict(list)
+    for d, rows in load_results(results_dir)[1].items():
+        config = Path(d) / "args.json"
+        if Path(d).name.startswith("abl_") or not config.exists():
+            continue
+        cfg = json.loads(config.read_text())
+        if shift_of(cfg) == NOMINAL:
+            for k, row in rows.items():
+                if k != key(NOMINAL):  # at nominal it is the trained policy itself
+                    zero[(method_of(cfg), k)].append(row["success_at_end"])
+    return zero
+
+
 def method_table(args, rows):
     """One row per instance with a BC baseline, easiest first: held-out success of each method (runs: mean and std
-    over seeds; ablations left out)"""
+    over seeds; ablations left out), then each PPO method trained at nominal and deployed zero-shot"""
     baselines = load_baselines(args.results, args.bc)
+    zero = zero_shot(args.results)
     runs = {(r["method"], key(shift_of(r))): r for r in rows
             if not r["group"].startswith("abl_") and r["held_out_success"] is not None}
     table = []
@@ -169,6 +189,10 @@ def method_table(args, rows):
                 r = runs.get((m, k))
                 row[m], row[f"{m}_std"] = (r["held_out_success"], r["held_out_success_std"]) if r else (None, None)
                 row[f"{m}_n"] = r["seeds"] if r else 0
+        for m in PPO_METHODS:
+            z = zero.get((m, k), [])
+            row[f"{m}_zeroshot"], row[f"{m}_zeroshot_std"] = (np.mean(z), np.std(z)) if z else (None, None)
+            row[f"{m}_zeroshot_n"] = len(z)
         table.append(row)
     return [m for m in METHODS if any(r[m] is not None for r in table)], table
 
@@ -201,6 +225,17 @@ def main(args):
         print("  ".join(h.ljust(w) for h, w in zip(header, widths)))
         for c in cells:
             print("  ".join(x.ljust(w) for x, w in zip(c, widths)))
+        zs = [m for m in PPO_METHODS if any(r[f"{m}_zeroshot"] is not None for r in table)]
+        if zs:
+            print("\nzero-shot: trained at nominal, deployed on the instance (mean ± std over seeds) / trained on it")
+            cells = [[r["instance"]] + [("-" if r[f"{m}_zeroshot"] is None else
+                                         f"{r[f'{m}_zeroshot']:.3f} ± {r[f'{m}_zeroshot_std']:.3f}") +
+                                        ("" if r[m] is None else f" / {r[m]:.3f}") for m in zs] for r in table]
+            header = ["instance"] + zs
+            widths = [max(len(h), *(len(c[i]) for c in cells)) for i, h in enumerate(header)]
+            print("  ".join(h.ljust(w) for h, w in zip(header, widths)))
+            for c in cells:
+                print("  ".join(x.ljust(w) for x, w in zip(c, widths)))
         if args.methods:
             Path(args.methods).parent.mkdir(parents=True, exist_ok=True)
             with open(args.methods, "w", newline="") as f:

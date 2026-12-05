@@ -80,29 +80,33 @@ def run_episodes(envs, policy, num_episodes, seed):
     return {k: torch.cat(v)[:num_episodes] for k, v in out.items()}
 
 
-def main(args):
-    if sum([args.checkpoint is not None, args.bc is not None, args.scripted]) != 1:
+def load_policy(checkpoint=None, bc=None, scripted=False):
+    """(policy, wrap, trained): policy maps wrapped observations to u, wrap(envs) is the ResidualWrapper that
+    executes it, and trained is the shift the policy was trained under. Pass exactly one argument."""
+    if sum([checkpoint is not None, bc is not None, scripted]) != 1:
         raise SystemExit("pass exactly one of --checkpoint, --bc and --scripted")
-    if args.checkpoint:
-        ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+    if checkpoint:
+        ckpt = torch.load(checkpoint, map_location="cpu", weights_only=True)
         cfg = ckpt["args"]
-        time_feature = cfg.get("time_feature", False)
-        goal_feature, task_frame = cfg.get("goal_feature", False), cfg.get("task_frame", False)
-        agent = ResidualAgent(time_feature=time_feature, tanh_mean=cfg.get("tanh_mean", False),
-                              goal_feature=goal_feature, task_frame=task_frame)
+        features = dict(time_feature=cfg.get("time_feature", False), goal_feature=cfg.get("goal_feature", False),
+                        task_frame=cfg.get("task_frame", False))
+        agent = ResidualAgent(tanh_mean=cfg.get("tanh_mean", False), **features)
         agent.load_state_dict(ckpt["agent"])
         policy, base, scale, trained = agent.get_mean, load_base(cfg["bc"]), cfg["residual_scale"], shift_of(cfg)
     else:
-        time_feature = goal_feature = task_frame = False
-        base = scripted_base if args.scripted else load_base(args.bc)
+        features = {}
+        base = scripted_base if scripted else load_base(bc)
         policy, scale, trained = lambda obs: torch.zeros(len(obs), ACT_DIM), 0.0, dict(NOMINAL)
+    return policy, lambda envs: ResidualWrapper(envs, base, scale, **features), trained
 
+
+def main(args):
+    policy, wrap, trained = load_policy(args.checkpoint, args.bc, args.scripted)
     grid = {k: getattr(args, k) or (trained[k],) for k in NOMINAL}
     results = []
     for values in itertools.product(*grid.values()):
         shift = dict(zip(grid, values))
-        envs = ResidualWrapper(make_envs(args.num_envs, num_workers=args.num_workers, **shift), base, scale,
-                               time_feature, goal_feature, task_frame)
+        envs = wrap(make_envs(args.num_envs, num_workers=args.num_workers, **shift))
         episodes = run_episodes(envs, policy, args.num_episodes, args.seed)
         envs.close()
         row = {k: v.mean().item() for k, v in episodes.items()}

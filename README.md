@@ -33,11 +33,12 @@ uv run python evaluate.py --bc runs/bc.pt --friction 1 0.5 0.3 --delay 0 1 --out
 uv run python demos.py --friction 0.3 --out runs/demos_friction0.3.npz      # method (v): BC on shifted demos
 uv run python analyze.py --out results/summary.csv --methods results/methods.csv   # per run group; success per method
 uv run python plots.py --out figures                                        # report figures and diagrams
+cd experiments/<NAME> && uv run python ../../videos.py                      # videos/: a success and a failure per method
 ```
 
 `bash experiments.sh smoke` runs every stage below with tiny settings (1 seed, 4k steps, 20 episodes) in a temporary directory, in a few minutes and about 1 GB, then checks that every output exists. Use it to check the pipeline end to end; it touches nothing outside that directory.
 
-`bash experiments.sh local` runs every experiment on this machine: demos and BC, BC and scripted baselines on every instance, BC retrained on shifted demos, the PPO grid with ablations, then `analyze.py` and `plots.py`. Each experiment gets its own folder, `experiments/<NAME>/`, with its `runs/`, `results/`, `logs/`, `figures/` and a `settings.txt` recording the settings and code version of every invocation, so experiments never overwrite each other. `NAME` defaults to the date and time; set it to name an experiment (`NAME=final bash experiments.sh local`). It is resumable: rerun it with the same `NAME` after an interruption; the other stages (`report`, `check`, ...) need `NAME` too. Settings are environment variables listed at the top of the script (`JOBS`, `SEEDS`, `STEPS`, `HARD`, ...). Two runs at once (`JOBS=2`) peak at about 4.5 GB; each extra job adds about 2 GB.
+`bash experiments.sh local` runs every experiment on this machine: demos and BC, BC and scripted baselines on every instance, BC retrained on shifted demos, the PPO grid with ablations, the transfer stage, then `analyze.py` and `plots.py`. The transfer stage (`NAME=<name> bash experiments.sh transfer`, evaluation only, about 20 s per policy and shift) deploys every PPO policy trained at nominal on every shifted instance without training it there (`results/transfer_*.json`); `analyze.py` reports these as the `<method>_zeroshot` columns of `methods.csv` and `plots.py` as `figures/transfer`, against the policies trained under each shift. Every other PPO result is a policy trained and evaluated under the same shift; only BC alone and the scripted controller are otherwise evaluated off their training conditions. Each experiment gets its own folder, `experiments/<NAME>/`, with its `runs/`, `results/`, `logs/`, `figures/` and a `settings.txt` recording the settings and code version of every invocation, so experiments never overwrite each other. `NAME` defaults to the date and time; set it to name an experiment (`NAME=final bash experiments.sh local`). It is resumable: rerun it with the same `NAME` after an interruption; the other stages (`report`, `check`, ...) need `NAME` too. Settings are environment variables listed at the top of the script (`JOBS`, `SEEDS`, `STEPS`, `HARD`, ...). Two runs at once (`JOBS=2`) peak at about 4.5 GB; each extra job adds about 2 GB.
 
 On Engaging, run `NAME=<name> bash experiments.sh prep` and `NAME=<name> bash experiments.sh baselines`, then `NAME=<name> bash experiments.sh cluster` prints one `sbatch` line per run group for `cluster/train.sbatch` (one array task per seed), submitted from the experiment folder.
 
@@ -50,7 +51,8 @@ On Engaging, run `NAME=<name> bash experiments.sh prep` and `NAME=<name> bash ex
 - `ppo.py`: training
 - `evaluate.py`: held-out evaluation, same episodes for every policy
 - `analyze.py`: steps to 80% success, held-out results and BC success p0 per run group
-- `plots.py`: report figures (success of every method, baselines, learning curves, p0 vs gain, jerk) and the method and pipeline diagrams
+- `plots.py`: report figures (success of every method, baselines, learning curves, p0 vs gain, jerk, zero-shot transfer) and the method and pipeline diagrams
+- `videos.py`: replay videos of held-out episodes, one success and one failure per method
 
 ## Development notes
 
