@@ -6,10 +6,11 @@ import pytest
 import torch
 
 import analyze
+import envs
 import evaluate
 import ppo
 from demos import collect
-from envs import ACT_DIM, HORIZON, NOMINAL, PushEnv, make_envs, shift_of
+from envs import ACT_DIM, HORIZON, NOMINAL, OBS_DIM, PushEnv, make_envs, shift_of
 from residual import ResidualWrapper
 
 
@@ -141,3 +142,119 @@ def test_analyze_joins_runs_with_base_success(tmp_path, monkeypatch):
     assert row["group"] == "res_f" and row["p0"] == 0.3 and row["reached"] == "1/2"
     assert row["median_steps_to_threshold"] == np.inf  # one of two seeds never reached it
     assert row["held_out_success"] == 0.8 and row["jerk"] == 0.1
+
+
+def test_dense_reward_is_minus_distance_and_success_matches_the_sparse_reward():
+    actions = np.random.default_rng(1).uniform(-1, 1, (HORIZON, 3, ACT_DIM)).astype(np.float32)
+    sparse, dense = make_envs(3, parallel=False), make_envs(3, num_workers=2, reward="dense")
+    obs_s, _ = sparse.reset(seed=[7, 8, 9])
+    obs_d, _ = dense.reset(seed=[7, 8, 9])
+    for a in actions:
+        obs_s, r_s, _, _, info_s = sparse.step(a)
+        obs_d, r_d, _, _, info_d = dense.step(a)
+        assert np.array_equal(obs_s, obs_d)
+        assert np.allclose(r_d, -np.linalg.norm(obs_d[:, 3:6] - obs_d[:, 25:28], axis=1), atol=1e-5)
+        assert np.array_equal(info_s["is_success"] > 0, r_s == 0)
+        assert np.array_equal(info_d["is_success"], info_s["is_success"])
+    dense.close()
+
+
+def test_resume_rejects_a_different_reward(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    ppo.train(ppo.Args(exp_name="a", num_envs=2, total_timesteps=0, eval_episodes=2, reward="dense"))
+    with pytest.raises(ValueError, match="reward"):
+        ppo.train(ppo.Args(checkpoint="runs/a/last_ckpt.pt", num_envs=2))
+
+
+def test_staged_reward_rises_through_the_stages():
+    goal, block = np.array([1.2, 0.8, 0.42]), np.array([1.3, 0.8, 0.42])  # goal 10 cm in -x of the block
+    push_point = block + [envs.PUSH_OFFSET, 0, 0]  # behind the block, on the far side from the goal
+    hover = push_point + [0, 0, envs.HOVER]
+    rewards = [envs.staged_reward(g, b, goal, False) for g, b in [
+        (block - [0.1, 0, 0], block),  # goal side of the block, at its height: where episodes start
+        (hover + [0.05, 0.05, 0], block),  # near the hover point
+        (hover + [0, 0, 0.01], block),  # above the push point: lined up
+        (push_point + [0, 0, 0.02], block),  # descending
+        (push_point, block),  # in position
+        (push_point - [0.05, 0, 0], block - [0.05, 0, 0]),  # pushed halfway
+    ]]
+    assert all(0 < a < b for a, b in zip(rewards, rewards[1:])) and rewards[-1] < 1
+    assert envs.staged_reward(push_point, goal, goal, True) == 1
+    env = PushEnv(reward="staged")
+    env.reset(seed=0)
+    assert 0 < env.step(np.zeros(ACT_DIM, np.float32))[1] <= 1
+
+
+def test_curriculum_starts_the_gripper_behind_the_block_and_off_leaves_resets_unchanged():
+    plain, curriculum = PushEnv(), PushEnv()
+    curriculum.curriculum = 0.0
+    moved = 0
+    for seed in range(40):
+        a, _ = plain.reset(seed=seed)
+        b, info = curriculum.reset(seed=seed)
+        assert np.allclose(a[3:6], b[3:6], atol=1e-3) and np.array_equal(a[25:], b[25:])  # block and goal stay
+        if not info["curriculum"]:
+            continue
+        moved += 1
+        behind, to_block = b[3:5] - b[25:27], b[:2] - b[3:5]  # goal to block, block to gripper
+        cos = behind @ to_block / np.linalg.norm(behind) / np.linalg.norm(to_block)
+        assert cos > 0.99 and abs(b[2] - a[2]) < 0.01  # behind the block, at the usual height
+        low, high = envs.CURRICULUM_DISTANCE
+        assert low - 0.01 < np.linalg.norm(to_block) < high + 0.01
+    assert moved > 15
+    curriculum.curriculum = None
+    assert all(np.array_equal(plain.reset(seed=s)[0], curriculum.reset(seed=s)[0]) for s in range(5))
+
+
+def test_push_reward_rises_toward_success():
+    goal, block = np.array([1.2, 0.8, 0.42]), np.array([1.3, 0.8, 0.42])
+    push_point = block + [envs.CONTACT_OFFSET, 0, 0]
+    rewards = [envs.push_reward(g, b, goal, False) for g, b in [
+        (push_point + [0.1, 0.05, 0], block), (push_point + [0.03, 0, 0], block), (push_point, block),
+        (push_point - [0.05, 0, 0], block - [0.05, 0, 0])]]
+    assert all(0 < a < b for a, b in zip(rewards, rewards[1:])) and rewards[-1] < 1
+    assert envs.push_reward(push_point, goal, goal, True) == 1
+
+
+def test_curriculum_reaches_worker_processes_and_rises(tmp_path, monkeypatch):
+    vec = make_envs(4, num_workers=2)
+    vec.set_attr("curriculum", 0.0)
+    assert "curriculum" in vec.reset(seed=0)[1]
+    vec.set_attr("curriculum", None)
+    assert "curriculum" not in vec.reset(seed=0)[1]
+    vec.close()
+    monkeypatch.chdir(tmp_path)
+    ppo.train(ppo.Args(exp_name="c", num_envs=4, num_workers=2, total_timesteps=400, eval_episodes=4,
+                       curriculum=True, curriculum_target=0.0))  # rises every iteration
+    ckpt = torch.load(tmp_path / "runs/c/last_ckpt.pt", weights_only=True)
+    assert ckpt["curriculum_level"] == pytest.approx(2 * ppo.Args.curriculum_step)
+
+
+def test_goal_feature_is_the_block_to_goal_vector_and_trains_and_evaluates(tmp_path, monkeypatch):
+    vec = ResidualWrapper(make_envs(2, parallel=False), lambda obs: torch.zeros(len(obs), ACT_DIM), 1.0,
+                          time_feature=True, goal_feature=True)
+    obs, _ = vec.reset(seed=0)
+    assert obs.shape == (2, OBS_DIM + ACT_DIM + 4)
+    assert torch.allclose(obs[:, -4:-1], 10 * (obs[:, 25:28] - obs[:, 3:6]))
+    monkeypatch.chdir(tmp_path)
+    ppo.train(ppo.Args(exp_name="g", num_envs=2, num_workers=1, total_timesteps=100, eval_episodes=2,
+                       goal_feature=True, time_feature=True, tanh_mean=True))
+    evaluate.main(evaluate.Args(checkpoint="runs/g/last_ckpt.pt", num_episodes=2, num_envs=2, out="r.json"))
+
+
+def test_task_frame_turns_actions_toward_the_goal():
+    vec = ResidualWrapper(make_envs(3, parallel=False), lambda obs: torch.zeros(len(obs), ACT_DIM), 1.0,
+                          task_frame=True)
+    obs, _ = vec.reset(seed=0)
+    to_goal = obs[:, 25:27] - obs[:, 3:5]
+    assert torch.allclose(obs[:, -5], 10 * to_goal.norm(dim=-1), atol=1e-5)  # block-goal distance
+    vec.step(torch.tensor([[0.5, 0.0, 0.1, 0.0]] * 3))  # forward, along the block-goal direction
+    expected = 0.5 * to_goal / to_goal.norm(dim=-1, keepdim=True)
+    assert torch.allclose(vec.action[:, :2], expected, atol=1e-5) and torch.allclose(vec.action[:, 2], torch.tensor(0.1))
+
+
+def test_task_frame_trains_and_evaluates(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    ppo.train(ppo.Args(exp_name="f", num_envs=2, num_workers=1, total_timesteps=100, eval_episodes=2,
+                       task_frame=True, goal_feature=True, time_feature=True, tanh_mean=True))
+    evaluate.main(evaluate.Args(checkpoint="runs/f/last_ckpt.pt", num_episodes=2, num_envs=2, out="r.json"))

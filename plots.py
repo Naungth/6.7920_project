@@ -2,6 +2,7 @@
 
 uv run python plots.py --out figures
 
+success     held-out success of every method per instance, easy to hard
 baselines   BC and scripted success per instance, easy to hard (the p0 of each instance)
 curves      held-out-style learning curves per instance: residual, from scratch, BC and scripted references
 p0_gain     BC success p0 against what residual PPO adds, one point per instance
@@ -24,13 +25,17 @@ import numpy as np
 import tyro
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-from analyze import key, read_curve, where
+from analyze import METHOD_NAMES, METHODS, key, load_baselines, method_of, read_curve, where
 from envs import describe, shift_of
 
-# validated categorical slots (dataviz reference palette, light mode), fixed per method, never by rank
-COLOR = dict(residual="#2a78d6", scratch="#eb6834", bc="#1baf7a", retrain="#eda100", scripted="#8a8984")
-LABEL = dict(residual="BC + residual PPO", scratch="PPO from scratch", bc="BC alone", retrain="BC on shifted demos",
-             scripted="Scripted")
+# fixed per method, never by rank. In METHODS order (bc, retrain, residual, scratch, eng_scratch, eng_residual;
+# scripted is the
+# gray reference) every adjacent pair passes the dataviz validator in light mode: CVD dE >= 11.8, normal-vision >= 23.8
+COLOR = dict(scripted="#8a8984", bc="#00b894", retrain="#f2a600", residual="#257de0", scratch="#f47230",
+             eng_scratch="#6a4ce2", eng_residual="#ee7fac")
+LABEL = METHOD_NAMES
+LINE = dict(residual="-", scratch="--", eng_scratch=(0, (4, 1.5, 1, 1.5)), eng_residual=(0, (1, 1)))
+SHORT = dict(residual="residual", scratch="scratch", eng_scratch="eng. scratch", eng_residual="eng. residual")
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 
 
@@ -65,18 +70,12 @@ def save(fig, out, name, formats):
 
 def load(args):
     """baselines[method][shift key] = row; runs[group] = dict(kind, shift, curves, held_out rows)"""
-    baselines, held_out = defaultdict(dict), {}
+    baselines, held_out = load_baselines(args.results, args.bc), {}
     for path in Path(args.results).glob("*.json"):
         data = json.loads(path.read_text())
-        a = data.get("args", {})
-        for row in data.get("results", []):
-            if a.get("scripted"):
-                baselines["scripted"][key(shift_of(row))] = row
-            elif a.get("bc"):
-                method = "bc" if where(a["bc"]) == where(args.bc) else "retrain"
-                baselines[method][key(shift_of(row))] = row
-            elif a.get("checkpoint"):
-                held_out[(where(Path(a["checkpoint"]).parent), key(shift_of(row)))] = row
+        if ckpt := data.get("args", {}).get("checkpoint"):
+            for row in data.get("results", []):
+                held_out[(where(Path(ckpt).parent), key(shift_of(row)))] = row
 
     runs = {}
     for curve in sorted(Path(args.runs).glob("*/eval.jsonl")):
@@ -84,7 +83,7 @@ def load(args):
         cfg = json.loads((d / "args.json").read_text())
         group = re.sub(r"_s\d+$", "", d.name)
         shift = shift_of(cfg)
-        g = runs.setdefault(group, dict(kind="residual" if cfg.get("bc") else "scratch", shift=shift,
+        g = runs.setdefault(group, dict(kind=method_of(cfg), shift=shift,
                                         alpha=cfg["residual_scale"], curves=[], final=[]))
         g["curves"].append(read_curve(curve))
         if (row := held_out.get((where(d), key(shift)))) is not None:
@@ -112,6 +111,55 @@ def main_groups(runs):
 
 
 # ---------- figures ----------
+
+def spread(ys, gap):
+    """label positions near ys, in the same order, at least gap apart"""
+    order = np.argsort(ys)
+    out = np.array(ys, float)
+    for a, b in zip(order, order[1:]):
+        out[b] = max(out[b], out[a] + gap)
+    shift = (out - np.array(ys)).mean()  # recentre, so the labels stay next to their marks
+    return out - shift if shift > 0 else out
+
+
+def fig_success(baselines, runs, args):
+    """every method's held-out success per instance: baselines with a 95% CI, runs as mean and range over seeds"""
+    ks = instances(baselines)
+    groups = main_groups(runs)
+    methods = [m for m in METHODS if baselines.get(m) or any(m in groups.get(k, {}) for k in ks)]
+    h = 0.8 / len(methods)
+    fig, ax = plt.subplots(figsize=(4.6, (h * 1.15 * len(methods) + 0.2) * len(ks) * 0.75 + 0.9))
+    y = np.arange(len(ks))
+    for i, m in enumerate(methods):
+        yy = y + (i - (len(methods) - 1) / 2) * h
+        for k, yv in zip(ks, yy):
+            if m in ("scripted", "bc", "retrain"):
+                r = baselines[m].get(k)
+                if not r:
+                    continue
+                v, lo, hi = r["success_at_end"], *r["ci95"]
+            else:
+                g = groups.get(k, {}).get(m)
+                if not g or not g["final"]:
+                    continue
+                f = np.array([x["success_at_end"] for x in g["final"]])
+                v, lo, hi = f.mean(), f.min(), f.max()
+            ax.barh(yv, v, h * 0.82, color=COLOR[m], label=LABEL[m] if k == ks[0] else None)
+            ax.plot([lo, hi], [yv, yv], color=INK, lw=0.6)
+            ax.text(max(hi, v) + 0.012, yv, f"{v:.2f}", va="center", fontsize=5.5, color=MUTED)
+    ax.set_yticks(y, [label_of(k) for k in ks])
+    ax.set_ylim(len(ks) - 0.5, -0.5)
+    ax.set_xlim(0, 1.1)
+    ax.axvline(0.8, color=MUTED, lw=0.6, alpha=0.6)
+    ax.set_xlabel("held-out success at episode end (500 episodes)")
+    ax.grid(axis="y", visible=False)
+    handles, labels = ax.get_legend_handles_labels()
+    ax.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=3)
+    fig.text(0.01, -0.02, "Whiskers: 95% CI for the scripted controller and BC (one policy); min to max over seeds for "
+             "PPO (mean of 5 seeds). Gray line: 80% target. Instances sorted by BC success.", fontsize=5.5,
+             color=MUTED, wrap=True)
+    save(fig, args.out, "success", args.formats)
+
 
 def fig_baselines(baselines, args):
     ks = instances(baselines)
@@ -155,8 +203,8 @@ def fig_curves(baselines, runs, args):
     rows = -(-len(ks) // cols)
     fig, axes = plt.subplots(rows, cols, figsize=(2.4 * cols + 0.3, 1.9 * rows + 0.5), sharey=True, squeeze=False)
     for ax, k in zip(axes.flat, ks):
-        last_x = 0
-        for kind, ls in (("residual", "-"), ("scratch", "--")):
+        last_x, ends = 0, []
+        for kind in LINE:
             g = groups[k].get(kind)
             if not g:
                 continue
@@ -164,22 +212,24 @@ def fig_curves(baselines, runs, args):
             x = x / 1e6
             last_x = max(last_x, x[-1])
             ax.fill_between(x, lo, hi, color=COLOR[kind], alpha=0.15, lw=0)
-            ax.plot(x, m, ls, color=COLOR[kind], lw=1.5)
-            ax.text(x[-1], m[-1], f" {'residual' if kind == 'residual' else 'scratch'} (n={len(g['curves'])})",
-                    color=INK, fontsize=6, va="center")
+            ax.plot(x, m, ls=LINE[kind], color=COLOR[kind], lw=1.5)
+            ends.append((x[-1], m[-1], f" {SHORT[kind]} (n={len(g['curves'])})"))
             if g["final"]:  # held-out score at the end, from evaluate.py
                 f = np.mean([r["success_at_end"] for r in g["final"]])
                 ax.plot(x[-1], f, "o", ms=4, color=COLOR[kind], mec="white", mew=0.8)
+        for (xe, _, text), ye in zip(ends, spread([e[1] for e in ends], 0.1)):
+            ax.text(xe, ye, text, color=INK, fontsize=6, va="center")
         # labels at opposite ends, so they cannot collide when the two lines coincide
-        for m, ls, xpos, ha in (("bc", "-.", 0.01, "left"), ("scripted", ":", 0.99, "right")):
-            if (r := baselines[m].get(k)) is not None:
-                ax.axhline(r["success_at_end"], ls=ls, color=COLOR[m], lw=1.1)
-                ax.text(xpos, r["success_at_end"] + 0.02, LABEL[m], transform=ax.get_yaxis_transform(),
-                        fontsize=6, color=INK, ha=ha)
+        refs = [(m, ls, r["success_at_end"]) for m, ls in (("bc", "-."), ("scripted", ":"))
+                if (r := baselines[m].get(k)) is not None]
+        for (m, ls, v), yl in zip(refs, spread([v + 0.035 for _, _, v in refs], 0.07)):
+            ax.axhline(v, ls=ls, color=COLOR[m], lw=1.1)
+            # left half only, so the labels never meet the run labels at the right end of the curves
+            ax.text(0.01, yl, LABEL[m], transform=ax.get_yaxis_transform(), fontsize=6, color=INK, va="center")
         ax.axhline(0.8, color=MUTED, lw=0.6, alpha=0.6)
         ax.set_title(label_of(k), color=INK)
         ax.set_ylim(0, 1.05)
-        ax.set_xlim(0, last_x * 1.45 or 1)
+        ax.set_xlim(0, last_x * 1.5 or 1)
     for ax in axes.flat[len(ks):]:
         ax.set_visible(False)
     for ax in axes[:, 0]:
@@ -207,11 +257,14 @@ def fig_p0_gain(baselines, runs, args):
     ax.plot([0, 1], [0, 1], color=MUTED, lw=0.6, ls=":")
     ax.text(0.97, 0.93, "no gain", rotation=45, ha="right", fontsize=6, color=MUTED)
     ax.axhline(0.8, color=MUTED, lw=0.6, alpha=0.6)
-    for i, (p0, m, lo, hi, name) in enumerate(sorted(pts)):
+    pts = sorted(pts)
+    for p0, m, lo, hi, name in pts:
         ax.plot([p0, p0], [lo, hi], color=COLOR["residual"], lw=1)
         ax.plot(p0, m, "o", ms=6, color=COLOR["residual"], mec="white", mew=1)
-        # neighbours in p0 alternate above and below, so close points keep readable labels
-        ax.annotate(name, (p0, m), xytext=(4, 7 if i % 2 else -11), textcoords="offset points", fontsize=6, color=INK)
+    # labels in a column right of the cluster, spread apart, with a thin leader to each point
+    for (p0, m, _, _, name), yl in zip(pts, spread([p[1] for p in pts], 0.045)):
+        ax.annotate(name, (p0, m), xytext=(p0 + 0.1, yl), fontsize=6, color=INK, va="center",
+                    arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.4, shrinkA=0, shrinkB=3))
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.set_aspect("equal")
@@ -224,7 +277,7 @@ def fig_p0_gain(baselines, runs, args):
 def fig_jerk(baselines, runs, args):
     ks = instances(baselines)
     groups = main_groups(runs)
-    methods = ["scripted", "bc", "retrain", "residual", "scratch"]
+    methods = [m for m in METHODS if baselines.get(m) or any(m in g for g in groups.values())]
     fig, ax = plt.subplots(figsize=(3.4, 0.3 * len(ks) + 0.8))
     for i, m in enumerate(methods):
         for j, k in enumerate(ks):
@@ -235,7 +288,7 @@ def fig_jerk(baselines, runs, args):
                 g = groups.get(k, {}).get(m)
                 v = g and g["final"] and np.mean([x["jerk"] for x in g["final"]])
             if v:
-                ax.plot(v, j + (i - 2) * 0.15, "o", ms=4.5, color=COLOR[m], mec="white", mew=0.6)
+                ax.plot(v, j + (i - (len(methods) - 1) / 2) * 0.13, "o", ms=4.5, color=COLOR[m], mec="white", mew=0.6)
     handles = [plt.Line2D([], [], marker="o", ls="", color=COLOR[m], label=LABEL[m]) for m in methods]
     ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3)
     ax.set_yticks(range(len(ks)), [label_of(k) for k in ks])
@@ -342,6 +395,7 @@ def main(args):
     if not baselines["bc"]:
         print(f"no evaluate.py --bc results in {args.results}; skipping data figures")
         return
+    fig_success(baselines, runs, args)
     fig_baselines(baselines, args)
     fig_curves(baselines, runs, args)
     fig_p0_gain(baselines, runs, args)

@@ -1,0 +1,297 @@
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 117 attempts (5850 env steps) under friction=0.5 to runs/demos_friction0.5.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00066, saved to runs/bc_friction0.5.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+friction=0.5: success_at_end 0.612 [0.569, 0.654]  success_once 0.806  residual_norm 0.000  jerk 0.263
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 197 attempts (9850 env steps) under friction=0.3 to runs/demos_friction0.3.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00154, saved to runs/bc_friction0.3.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+friction=0.3: success_at_end 0.476 [0.433, 0.520]  success_once 0.792  residual_norm 0.000  jerk 0.286
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 101 attempts (5050 env steps) under mass=2 to runs/demos_mass2.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00057, saved to runs/bc_mass2.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+mass=2: success_at_end 0.500 [0.456, 0.544]  success_once 0.632  residual_norm 0.000  jerk 0.271
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 100 attempts (5000 env steps) under mass=3 to runs/demos_mass3.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00074, saved to runs/bc_mass3.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+mass=3: success_at_end 0.454 [0.411, 0.498]  success_once 0.614  residual_norm 0.000  jerk 0.230
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 253 attempts (12650 env steps) under block_noise=0.01 to runs/demos_noise0.01.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00920, saved to runs/bc_noise0.01.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+block_noise=0.01: success_at_end 0.244 [0.208, 0.284]  success_once 0.320  residual_norm 0.000  jerk 1.393
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 1201 attempts (60050 env steps) under block_noise=0.02 to runs/demos_noise0.02.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00905, saved to runs/bc_noise0.02.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+block_noise=0.02: success_at_end 0.064 [0.046, 0.089]  success_once 0.074  residual_norm 0.000  jerk 1.879
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 120 attempts (6000 env steps) under delay=1 to runs/demos_delay1.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00181, saved to runs/bc_delay1.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+delay=1: success_at_end 0.512 [0.468, 0.556]  success_once 0.750  residual_norm 0.000  jerk 0.446
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+saved 100 demos from 206 attempts (10300 env steps) under delay=2 to runs/demos_delay2.npz
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+final loss 0.00708, saved to runs/bc_delay2.pt
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+delay=2: success_at_end 0.240 [0.205, 0.279]  success_once 0.332  residual_norm 0.000  jerk 0.501
+105 PPO runs, 2 at a time with 5 env processes each
+14:14 start res_nominal_s1
+14:14 start scratch_nominal_s1
+14:24 done  res_nominal_s1: nominal: success_at_end 0.720 [0.679, 0.758]  success_once 0.810  residual_norm 0.196  jerk 0.347
+14:24 start res_friction0.5_s1
+14:25 done  scratch_nominal_s1: nominal: success_at_end 0.060 [0.042, 0.084]  success_once 0.064  residual_norm 2.889  jerk 0.755
+14:25 start scratch_friction0.5_s1
+14:34 done  res_friction0.5_s1: friction=0.5: success_at_end 0.662 [0.619, 0.702]  success_once 0.802  residual_norm 0.194  jerk 0.297
+14:34 start res_friction0.3_s1
+14:35 done  scratch_friction0.5_s1: friction=0.5: success_at_end 0.060 [0.042, 0.084]  success_once 0.066  residual_norm 3.948  jerk 3.195
+14:35 start scratch_friction0.3_s1
+14:44 done  res_friction0.3_s1: friction=0.3: success_at_end 0.704 [0.663, 0.742]  success_once 0.804  residual_norm 0.213  jerk 0.282
+14:44 start res_mass2_s1
+14:45 done  scratch_friction0.3_s1: friction=0.3: success_at_end 0.062 [0.044, 0.087]  success_once 0.064  residual_norm 3.991  jerk 2.435
+14:45 start scratch_mass2_s1
+14:54 done  res_mass2_s1: mass=2: success_at_end 0.650 [0.607, 0.691]  success_once 0.764  residual_norm 0.197  jerk 0.327
+14:54 start res_mass3_s1
+14:55 done  scratch_mass2_s1: mass=2: success_at_end 0.062 [0.044, 0.087]  success_once 0.068  residual_norm 2.208  jerk 1.756
+14:55 start scratch_mass3_s1
+15:04 done  res_mass3_s1: mass=3: success_at_end 0.642 [0.599, 0.683]  success_once 0.750  residual_norm 0.191  jerk 0.323
+15:04 start res_noise0.01_s1
+15:06 done  scratch_mass3_s1: mass=3: success_at_end 0.064 [0.046, 0.089]  success_once 0.076  residual_norm 2.271  jerk 2.610
+15:06 start scratch_noise0.01_s1
+15:14 done  res_noise0.01_s1: block_noise=0.01: success_at_end 0.318 [0.279, 0.360]  success_once 0.550  residual_norm 0.258  jerk 0.729
+15:14 start res_noise0.02_s1
+15:16 done  scratch_noise0.01_s1: block_noise=0.01: success_at_end 0.066 [0.047, 0.091]  success_once 0.066  residual_norm 2.458  jerk 2.867
+15:16 start scratch_noise0.02_s1
+15:24 done  res_noise0.02_s1: block_noise=0.02: success_at_end 0.092 [0.070, 0.121]  success_once 0.182  residual_norm 0.283  jerk 0.927
+15:24 start res_delay1_s1
+15:27 done  scratch_noise0.02_s1: block_noise=0.02: success_at_end 0.060 [0.042, 0.084]  success_once 0.072  residual_norm 2.570  jerk 2.621
+15:27 start scratch_delay1_s1
+15:34 done  res_delay1_s1: delay=1: success_at_end 0.604 [0.560, 0.646]  success_once 0.750  residual_norm 0.210  jerk 0.458
+15:34 start res_delay2_s1
+15:38 done  scratch_delay1_s1: delay=1: success_at_end 0.054 [0.037, 0.077]  success_once 0.070  residual_norm 3.761  jerk 1.364
+15:38 start scratch_delay2_s1
+15:44 done  res_delay2_s1: delay=2: success_at_end 0.338 [0.298, 0.381]  success_once 0.616  residual_norm 0.236  jerk 0.562
+15:44 start abl_alpha0.3_delay2_s1
+15:49 done  scratch_delay2_s1: delay=2: success_at_end 0.060 [0.042, 0.084]  success_once 0.070  residual_norm 2.571  jerk 1.877
+15:49 start abl_alpha1.0_delay2_s1
+16:03 done  abl_alpha0.3_delay2_s1: delay=2: success_at_end 0.304 [0.265, 0.346]  success_once 0.476  residual_norm 0.665  jerk 0.773
+16:03 start abl_nowarmup_delay2_s1
+16:16 done  abl_alpha1.0_delay2_s1: delay=2: success_at_end 0.096 [0.073, 0.125]  success_once 0.184  residual_norm 2.166  jerk 1.353
+16:16 start res_nominal_s2
+16:21 done  abl_nowarmup_delay2_s1: delay=2: success_at_end 0.340 [0.300, 0.383]  success_once 0.596  residual_norm 0.235  jerk 0.585
+16:21 start scratch_nominal_s2
+16:26 done  res_nominal_s2: nominal: success_at_end 0.660 [0.617, 0.700]  success_once 0.758  residual_norm 0.186  jerk 0.330
+16:26 start res_friction0.5_s2
+16:31 done  scratch_nominal_s2: nominal: success_at_end 0.060 [0.042, 0.084]  success_once 0.064  residual_norm 3.683  jerk 2.317
+16:31 start scratch_friction0.5_s2
+16:36 done  res_friction0.5_s2: friction=0.5: success_at_end 0.726 [0.685, 0.763]  success_once 0.816  residual_norm 0.174  jerk 0.305
+16:36 start res_friction0.3_s2
+16:41 done  scratch_friction0.5_s2: friction=0.5: success_at_end 0.066 [0.047, 0.091]  success_once 0.066  residual_norm 2.301  jerk 1.928
+16:41 start scratch_friction0.3_s2
+16:46 done  res_friction0.3_s2: friction=0.3: success_at_end 0.656 [0.613, 0.696]  success_once 0.822  residual_norm 0.221  jerk 0.340
+16:46 start res_mass2_s2
+16:51 done  scratch_friction0.3_s2: friction=0.3: success_at_end 0.058 [0.041, 0.082]  success_once 0.066  residual_norm 3.038  jerk 1.180
+16:51 start scratch_mass2_s2
+16:56 done  res_mass2_s2: mass=2: success_at_end 0.610 [0.567, 0.652]  success_once 0.760  residual_norm 0.216  jerk 0.357
+16:56 start res_mass3_s2
+17:01 done  scratch_mass2_s2: mass=2: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 2.477  jerk 3.043
+17:01 start scratch_mass3_s2
+17:06 done  res_mass3_s2: mass=3: success_at_end 0.666 [0.624, 0.706]  success_once 0.772  residual_norm 0.193  jerk 0.329
+17:06 start res_noise0.01_s2
+17:11 done  scratch_mass3_s2: mass=3: success_at_end 0.060 [0.042, 0.084]  success_once 0.064  residual_norm 3.613  jerk 5.000
+17:11 start scratch_noise0.01_s2
+17:16 done  res_noise0.01_s2: block_noise=0.01: success_at_end 0.408 [0.366, 0.452]  success_once 0.568  residual_norm 0.236  jerk 0.593
+17:16 start res_noise0.02_s2
+17:20 done  scratch_noise0.01_s2: block_noise=0.01: success_at_end 0.058 [0.041, 0.082]  success_once 0.064  residual_norm 2.983  jerk 2.903
+17:20 start scratch_noise0.02_s2
+17:26 done  res_noise0.02_s2: block_noise=0.02: success_at_end 0.134 [0.107, 0.167]  success_once 0.326  residual_norm 0.269  jerk 0.954
+17:26 start res_delay1_s2
+17:30 done  scratch_noise0.02_s2: block_noise=0.02: success_at_end 0.064 [0.046, 0.089]  success_once 0.066  residual_norm 3.271  jerk 3.863
+17:30 start scratch_delay1_s2
+17:35 done  res_delay1_s2: delay=1: success_at_end 0.558 [0.514, 0.601]  success_once 0.728  residual_norm 0.211  jerk 0.488
+17:35 start res_delay2_s2
+17:40 done  scratch_delay1_s2: delay=1: success_at_end 0.074 [0.054, 0.100]  success_once 0.076  residual_norm 2.775  jerk 1.273
+17:40 start scratch_delay2_s2
+17:46 done  res_delay2_s2: delay=2: success_at_end 0.396 [0.354, 0.440]  success_once 0.626  residual_norm 0.241  jerk 0.602
+17:46 start abl_alpha0.3_delay2_s2
+17:50 done  scratch_delay2_s2: delay=2: success_at_end 0.074 [0.054, 0.100]  success_once 0.090  residual_norm 4.142  jerk 1.520
+17:50 start abl_alpha1.0_delay2_s2
+17:56 done  abl_alpha0.3_delay2_s2: delay=2: success_at_end 0.318 [0.279, 0.360]  success_once 0.534  residual_norm 0.707  jerk 0.794
+17:56 start abl_nowarmup_delay2_s2
+18:00 done  abl_alpha1.0_delay2_s2: delay=2: success_at_end 0.096 [0.073, 0.125]  success_once 0.142  residual_norm 1.949  jerk 1.429
+18:00 start res_nominal_s3
+18:06 done  abl_nowarmup_delay2_s2: delay=2: success_at_end 0.306 [0.267, 0.348]  success_once 0.556  residual_norm 0.243  jerk 0.568
+18:06 start scratch_nominal_s3
+18:10 done  res_nominal_s3: nominal: success_at_end 0.700 [0.658, 0.739]  success_once 0.790  residual_norm 0.202  jerk 0.351
+18:10 start res_friction0.5_s3
+18:18 done  scratch_nominal_s3: nominal: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 4.344  jerk 3.600
+18:18 start scratch_friction0.5_s3
+18:20 done  res_friction0.5_s3: friction=0.5: success_at_end 0.692 [0.650, 0.731]  success_once 0.814  residual_norm 0.174  jerk 0.321
+18:20 start res_friction0.3_s3
+18:30 done  scratch_friction0.5_s3: friction=0.5: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 4.022  jerk 2.019
+18:30 start scratch_friction0.3_s3
+18:30 done  res_friction0.3_s3: friction=0.3: success_at_end 0.644 [0.601, 0.685]  success_once 0.812  residual_norm 0.190  jerk 0.285
+18:30 start res_mass2_s3
+18:41 done  res_mass2_s3: mass=2: success_at_end 0.668 [0.626, 0.708]  success_once 0.780  residual_norm 0.190  jerk 0.352
+18:41 start scratch_mass2_s3
+18:41 done  scratch_friction0.3_s3: friction=0.3: success_at_end 0.062 [0.044, 0.087]  success_once 0.064  residual_norm 3.082  jerk 2.839
+18:41 start res_mass3_s3
+18:53 done  scratch_mass2_s3: mass=2: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 2.251  jerk 0.570
+18:53 start scratch_mass3_s3
+18:53 done  res_mass3_s3: mass=3: success_at_end 0.714 [0.673, 0.752]  success_once 0.794  residual_norm 0.202  jerk 0.345
+18:53 start res_noise0.01_s3
+19:03 done  res_noise0.01_s3: block_noise=0.01: success_at_end 0.364 [0.323, 0.407]  success_once 0.526  residual_norm 0.255  jerk 0.619
+19:03 start scratch_noise0.01_s3
+19:04 done  scratch_mass3_s3: mass=3: success_at_end 0.058 [0.041, 0.082]  success_once 0.068  residual_norm 4.062  jerk 3.678
+19:04 start res_noise0.02_s3
+19:13 done  scratch_noise0.01_s3: block_noise=0.01: success_at_end 0.060 [0.042, 0.084]  success_once 0.064  residual_norm 2.875  jerk 3.861
+19:13 start scratch_noise0.02_s3
+19:14 done  res_noise0.02_s3: block_noise=0.02: success_at_end 0.104 [0.080, 0.134]  success_once 0.186  residual_norm 0.241  jerk 0.910
+19:14 start res_delay1_s3
+19:23 done  scratch_noise0.02_s3: block_noise=0.02: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 2.554  jerk 3.788
+19:23 start scratch_delay1_s3
+19:24 done  res_delay1_s3: delay=1: success_at_end 0.498 [0.454, 0.542]  success_once 0.668  residual_norm 0.227  jerk 0.531
+19:24 start res_delay2_s3
+19:34 done  scratch_delay1_s3: delay=1: success_at_end 0.062 [0.044, 0.087]  success_once 0.064  residual_norm 2.710  jerk 1.523
+19:34 start scratch_delay2_s3
+19:34 done  res_delay2_s3: delay=2: success_at_end 0.344 [0.304, 0.387]  success_once 0.612  residual_norm 0.222  jerk 0.590
+19:34 start abl_alpha0.3_delay2_s3
+19:44 done  scratch_delay2_s3: delay=2: success_at_end 0.060 [0.042, 0.084]  success_once 0.070  residual_norm 2.647  jerk 1.153
+19:44 start abl_alpha1.0_delay2_s3
+19:44 done  abl_alpha0.3_delay2_s3: delay=2: success_at_end 0.368 [0.327, 0.411]  success_once 0.580  residual_norm 0.750  jerk 0.772
+19:44 start abl_nowarmup_delay2_s3
+19:55 done  abl_nowarmup_delay2_s3: delay=2: success_at_end 0.352 [0.311, 0.395]  success_once 0.574  residual_norm 0.226  jerk 0.572
+19:55 start res_nominal_s4
+19:55 done  abl_alpha1.0_delay2_s3: delay=2: success_at_end 0.088 [0.066, 0.116]  success_once 0.166  residual_norm 2.059  jerk 1.257
+19:55 start scratch_nominal_s4
+20:05 done  res_nominal_s4: nominal: success_at_end 0.640 [0.597, 0.681]  success_once 0.760  residual_norm 0.194  jerk 0.341
+20:05 start res_friction0.5_s4
+20:06 done  scratch_nominal_s4: nominal: success_at_end 0.064 [0.046, 0.089]  success_once 0.066  residual_norm 3.322  jerk 2.551
+20:06 start scratch_friction0.5_s4
+20:15 done  res_friction0.5_s4: friction=0.5: success_at_end 0.612 [0.569, 0.654]  success_once 0.764  residual_norm 0.191  jerk 0.301
+20:15 start res_friction0.3_s4
+20:17 done  scratch_friction0.5_s4: friction=0.5: success_at_end 0.050 [0.034, 0.073]  success_once 0.064  residual_norm 4.434  jerk 2.256
+20:17 start scratch_friction0.3_s4
+20:25 done  res_friction0.3_s4: friction=0.3: success_at_end 0.628 [0.585, 0.669]  success_once 0.814  residual_norm 0.207  jerk 0.269
+20:25 start res_mass2_s4
+20:28 done  scratch_friction0.3_s4: friction=0.3: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 2.143  jerk 1.894
+20:28 start scratch_mass2_s4
+20:35 done  res_mass2_s4: mass=2: success_at_end 0.604 [0.560, 0.646]  success_once 0.754  residual_norm 0.184  jerk 0.360
+20:35 start res_mass3_s4
+20:40 done  scratch_mass2_s4: mass=2: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 3.693  jerk 2.390
+20:40 start scratch_mass3_s4
+20:45 done  res_mass3_s4: mass=3: success_at_end 0.674 [0.632, 0.714]  success_once 0.790  residual_norm 0.200  jerk 0.320
+20:45 start res_noise0.01_s4
+20:51 done  scratch_mass3_s4: mass=3: success_at_end 0.058 [0.041, 0.082]  success_once 0.064  residual_norm 4.506  jerk 4.631
+20:51 start scratch_noise0.01_s4
+20:55 done  res_noise0.01_s4: block_noise=0.01: success_at_end 0.402 [0.360, 0.446]  success_once 0.628  residual_norm 0.278  jerk 0.660
+20:55 start res_noise0.02_s4
+21:01 done  scratch_noise0.01_s4: block_noise=0.01: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 2.504  jerk 3.268
+21:01 start scratch_noise0.02_s4
+21:05 done  res_noise0.02_s4: block_noise=0.02: success_at_end 0.124 [0.098, 0.156]  success_once 0.230  residual_norm 0.249  jerk 1.010
+21:05 start res_delay1_s4
+21:12 done  scratch_noise0.02_s4: block_noise=0.02: success_at_end 0.058 [0.041, 0.082]  success_once 0.066  residual_norm 2.690  jerk 2.555
+21:12 start scratch_delay1_s4
+21:15 done  res_delay1_s4: delay=1: success_at_end 0.528 [0.484, 0.571]  success_once 0.688  residual_norm 0.210  jerk 0.502
+21:15 start res_delay2_s4
+21:24 done  scratch_delay1_s4: delay=1: success_at_end 0.054 [0.037, 0.077]  success_once 0.066  residual_norm 2.847  jerk 1.342
+21:24 start scratch_delay2_s4
+21:26 done  res_delay2_s4: delay=2: success_at_end 0.410 [0.368, 0.454]  success_once 0.628  residual_norm 0.228  jerk 0.543
+21:26 start abl_alpha0.3_delay2_s4
+21:35 done  scratch_delay2_s4: delay=2: success_at_end 0.062 [0.044, 0.087]  success_once 0.064  residual_norm 4.661  jerk 1.162
+21:35 start abl_alpha1.0_delay2_s4
+21:36 done  abl_alpha0.3_delay2_s4: delay=2: success_at_end 0.422 [0.379, 0.466]  success_once 0.588  residual_norm 0.748  jerk 0.856
+21:36 start abl_nowarmup_delay2_s4
+21:46 done  abl_nowarmup_delay2_s4: delay=2: success_at_end 0.382 [0.340, 0.425]  success_once 0.646  residual_norm 0.240  jerk 0.559
+21:46 start res_nominal_s5
+21:47 done  abl_alpha1.0_delay2_s4: delay=2: success_at_end 0.062 [0.044, 0.087]  success_once 0.064  residual_norm 3.319  jerk 1.170
+21:47 start scratch_nominal_s5
+21:56 done  res_nominal_s5: nominal: success_at_end 0.626 [0.583, 0.667]  success_once 0.748  residual_norm 0.173  jerk 0.334
+21:56 start res_friction0.5_s5
+21:57 done  scratch_nominal_s5: nominal: success_at_end 0.060 [0.042, 0.084]  success_once 0.064  residual_norm 2.344  jerk 2.638
+21:57 start scratch_friction0.5_s5
+22:06 done  res_friction0.5_s5: friction=0.5: success_at_end 0.692 [0.650, 0.731]  success_once 0.798  residual_norm 0.206  jerk 0.317
+22:06 start res_friction0.3_s5
+22:07 done  scratch_friction0.5_s5: friction=0.5: success_at_end 0.066 [0.047, 0.091]  success_once 0.070  residual_norm 2.493  jerk 2.551
+22:07 start scratch_friction0.3_s5
+22:16 done  res_friction0.3_s5: friction=0.3: success_at_end 0.674 [0.632, 0.714]  success_once 0.802  residual_norm 0.189  jerk 0.300
+22:16 start res_mass2_s5
+22:18 done  scratch_friction0.3_s5: friction=0.3: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 3.234  jerk 1.718
+22:18 start scratch_mass2_s5
+22:26 done  res_mass2_s5: mass=2: success_at_end 0.714 [0.673, 0.752]  success_once 0.802  residual_norm 0.210  jerk 0.312
+22:26 start res_mass3_s5
+22:28 done  scratch_mass2_s5: mass=2: success_at_end 0.062 [0.044, 0.087]  success_once 0.064  residual_norm 3.057  jerk 1.381
+22:28 start scratch_mass3_s5
+22:36 done  res_mass3_s5: mass=3: success_at_end 0.710 [0.669, 0.748]  success_once 0.778  residual_norm 0.205  jerk 0.306
+22:36 start res_noise0.01_s5
+22:38 done  scratch_mass3_s5: mass=3: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 3.576  jerk 4.798
+22:38 start scratch_noise0.01_s5
+22:45 done  res_noise0.01_s5: block_noise=0.01: success_at_end 0.398 [0.356, 0.442]  success_once 0.526  residual_norm 0.252  jerk 0.639
+22:45 start res_noise0.02_s5
+22:48 done  scratch_noise0.01_s5: block_noise=0.01: success_at_end 0.056 [0.039, 0.080]  success_once 0.064  residual_norm 3.072  jerk 2.804
+22:48 start scratch_noise0.02_s5
+22:57 done  res_noise0.02_s5: block_noise=0.02: success_at_end 0.170 [0.140, 0.205]  success_once 0.324  residual_norm 0.219  jerk 0.934
+22:57 start res_delay1_s5
+23:01 done  scratch_noise0.02_s5: block_noise=0.02: success_at_end 0.064 [0.046, 0.089]  success_once 0.066  residual_norm 2.907  jerk 2.949
+23:01 start scratch_delay1_s5
+23:08 done  res_delay1_s5: delay=1: success_at_end 0.568 [0.524, 0.611]  success_once 0.736  residual_norm 0.200  jerk 0.480
+23:08 start res_delay2_s5
+23:13 done  scratch_delay1_s5: delay=1: success_at_end 0.058 [0.041, 0.082]  success_once 0.070  residual_norm 4.614  jerk 1.504
+23:13 start scratch_delay2_s5
+23:19 done  res_delay2_s5: delay=2: success_at_end 0.322 [0.283, 0.364]  success_once 0.570  residual_norm 0.307  jerk 0.601
+23:19 start abl_alpha0.3_delay2_s5
+23:24 done  scratch_delay2_s5: delay=2: success_at_end 0.064 [0.046, 0.089]  success_once 0.064  residual_norm 3.022  jerk 1.472
+23:24 start abl_alpha1.0_delay2_s5
+23:30 done  abl_alpha0.3_delay2_s5: delay=2: success_at_end 0.340 [0.300, 0.383]  success_once 0.576  residual_norm 0.701  jerk 0.802
+23:30 start abl_nowarmup_delay2_s5
+23:36 done  abl_alpha1.0_delay2_s5: delay=2: success_at_end 0.102 [0.078, 0.132]  success_once 0.202  residual_norm 1.901  jerk 1.211
+23:40 done  abl_nowarmup_delay2_s5: delay=2: success_at_end 0.398 [0.356, 0.442]  success_once 0.604  residual_norm 0.229  jerk 0.572
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+group                shift             residual_scale  p0     reached  median_steps_to_threshold  held_out_success  held_out_success_std  jerk   residual_norm
+abl_alpha0.3_delay2  delay=2           0.3             0.148  0/5      inf                        0.35              0.0418                0.8    0.714        
+abl_alpha1.0_delay2  delay=2           1               0.148  0/5      inf                        0.0888            0.0141                1.28   2.28         
+abl_nowarmup_delay2  delay=2           0.1             0.148  0/5      inf                        0.356             0.0323                0.571  0.234        
+res_delay1           delay=1           0.1             0.296  0/5      inf                        0.551             0.036                 0.492  0.212        
+res_delay2           delay=2           0.1             0.148  0/5      inf                        0.362             0.0345                0.579  0.247        
+res_friction0.3      friction=0.3      0.1             0.474  0/5      inf                        0.661             0.0262                0.295  0.204        
+res_friction0.5      friction=0.5      0.1             0.436  0/5      inf                        0.677             0.0382                0.308  0.188        
+res_mass2            mass=2            0.1             0.446  0/5      inf                        0.649             0.0403                0.342  0.2          
+res_mass3            mass=3            0.1             0.46   0/5      inf                        0.681             0.0273                0.325  0.198        
+res_noise0.01        block_noise=0.01  0.1             0.158  0/5      inf                        0.378             0.0337                0.648  0.256        
+res_noise0.02        block_noise=0.02  0.1             0.066  0/5      inf                        0.125             0.027                 0.947  0.252        
+res_nominal          nominal           0.1             0.452  0/5      inf                        0.669             0.0356                0.341  0.19         
+scratch_delay1       delay=1           1               -      0/5      inf                        0.0604            0.00742               1.4    3.34         
+scratch_delay2       delay=2           1               -      0/5      inf                        0.064             0.00522               1.44   3.41         
+scratch_friction0.3  friction=0.3      1               -      0/5      inf                        0.062             0.00219               2.01   3.1          
+scratch_friction0.5  friction=0.5      1               -      0/5      inf                        0.0612            0.00601               2.39   3.44         
+scratch_mass2        mass=2            1               -      0/5      inf                        0.0632            0.00098               1.83   2.74         
+scratch_mass3        mass=3            1               -      0/5      inf                        0.0608            0.00271               4.14   3.61         
+scratch_noise0.01    block_noise=0.01  1               -      0/5      inf                        0.0608            0.00371               3.14   2.78         
+scratch_noise0.02    block_noise=0.02  1               -      0/5      inf                        0.062             0.00253               3.16   2.8          
+scratch_nominal      nominal           1               -      0/5      inf                        0.0616            0.00196               2.37   3.32         
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+wrote figures/method.{pdf,png}
+wrote figures/pipeline.{pdf,png}
+wrote figures/baselines.{pdf,png}
+wrote figures/curves.{pdf,png}
+wrote figures/p0_gain.{pdf,png}
+wrote figures/jerk.{pdf,png}

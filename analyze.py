@@ -1,6 +1,9 @@
 """Summarize runs: steps to a success threshold, held-out results, and base success p0 against learning speed.
 
-uv run python analyze.py --runs runs --results results --out results/summary.csv
+uv run python analyze.py --runs runs --results results --out results/summary.csv --methods results/methods.csv
+
+--methods writes the held-out success of every method on every instance, one row per instance: the scripted
+controller, BC, BC retrained on shifted demos, BC + residual PPO, and PPO from scratch with each reward.
 
 Runs are grouped by name without the trailing _s<seed>. Steps to threshold come from each run's eval.jsonl
 (in-training evaluation, 120 episodes, so noisy). p0 is the held-out success_at_end of the BC policy the run
@@ -29,6 +32,10 @@ class Args:
     """success_at_end that counts as restored"""
     out: Optional[str] = None
     """csv of one row per group"""
+    methods: Optional[str] = None
+    """csv of held-out success per instance and method"""
+    bc: str = "runs/bc.pt"
+    """the nominal BC policy; evaluate.py --bc results for any other checkpoint count as BC on shifted demos"""
     plot: Optional[str] = None
     """png of p0 against steps to threshold; needs matplotlib"""
 
@@ -57,6 +64,39 @@ def where(path):
 
 def key(shift):
     return tuple(shift[k] for k in NOMINAL)
+
+
+# method of a run group or baseline, in table and figure order
+METHODS = ("scripted", "bc", "retrain", "residual", "scratch", "eng_scratch", "eng_residual")
+METHOD_NAMES = dict(scripted="Scripted", bc="BC alone", retrain="BC on shifted demos", residual="BC + residual PPO",
+                    scratch="PPO from scratch", eng_scratch="PPO from scratch, engineered",
+                    eng_residual="BC + residual PPO, engineered")
+
+
+def method_of(cfg):
+    """the method of a ppo.py run from its args.json: residual or scratch (sparse reward), eng_residual or
+    eng_scratch (the engineered setup, recognized by its curriculum), else the reward of another from-scratch
+    pilot (dense, staged, push), which tables and figures leave out"""
+    if cfg.get("curriculum"):
+        return "eng_residual" if cfg.get("bc") else "eng_scratch"
+    if cfg.get("bc"):
+        return "residual"
+    reward = cfg.get("reward", "sparse")
+    return "scratch" if reward == "sparse" else reward
+
+
+def load_baselines(results_dir, bc):
+    """baselines[method][shift key] = evaluate.py row, for the scripted controller, BC (bc) and any other BC (retrain)"""
+    baselines = defaultdict(dict)
+    for path in Path(results_dir).glob("*.json"):
+        data = json.loads(path.read_text())
+        a = data.get("args", {})
+        for row in data.get("results", []):
+            if a.get("scripted"):
+                baselines["scripted"][key(shift_of(row))] = row
+            elif a.get("bc"):
+                baselines["bc" if where(a["bc"]) == where(bc) else "retrain"][key(shift_of(row))] = row
+    return baselines
 
 
 def load_results(results_dir):
@@ -98,7 +138,8 @@ def summarize(args):
         reached = [h for h in hits if h is not None]
         p0 = base.get((where(cfg["bc"]), key(shift))) if cfg.get("bc") else None
         rows.append(dict(
-            group=name, shift=describe(shift), **shift, bc=cfg.get("bc"), residual_scale=cfg["residual_scale"],
+            group=name, method=method_of(cfg), shift=describe(shift), **shift, bc=cfg.get("bc"),
+            residual_scale=cfg["residual_scale"], reward=cfg.get("reward", "sparse"),
             actor_warmup=cfg.get("actor_warmup"), seeds=len(dirs), p0=p0,
             reached=f"{len(reached)}/{len(dirs)}",
             # median over seeds, counting seeds that never reached the threshold as infinitely slow
@@ -111,6 +152,27 @@ def summarize(args):
     return rows
 
 
+def method_table(args, rows):
+    """One row per instance with a BC baseline, easiest first: held-out success of each method (runs: mean and std
+    over seeds; ablations left out)"""
+    baselines = load_baselines(args.results, args.bc)
+    runs = {(r["method"], key(shift_of(r))): r for r in rows
+            if not r["group"].startswith("abl_") and r["held_out_success"] is not None}
+    table = []
+    for k in sorted(baselines["bc"], key=lambda k: -baselines["bc"][k]["success_at_end"]):
+        row = dict(instance=describe(dict(zip(NOMINAL, k))))
+        for m in METHODS:
+            if m in ("scripted", "bc", "retrain"):  # one evaluate.py result, not seeds
+                b = baselines[m].get(k)
+                row[m], row[f"{m}_std"], row[f"{m}_n"] = (b["success_at_end"], None, 1) if b else (None, None, 0)
+            else:
+                r = runs.get((m, k))
+                row[m], row[f"{m}_std"] = (r["held_out_success"], r["held_out_success_std"]) if r else (None, None)
+                row[f"{m}_n"] = r["seeds"] if r else 0
+        table.append(row)
+    return [m for m in METHODS if any(r[m] is not None for r in table)], table
+
+
 def fmt(v):
     if v is None:
         return "-"
@@ -121,12 +183,30 @@ def main(args):
     rows = summarize(args)
     if not rows:
         raise SystemExit(f"no runs with eval.jsonl under {args.runs}")
-    cols = ["group", "shift", "residual_scale", "p0", "reached", "median_steps_to_threshold",
+    cols = ["group", "method", "shift", "residual_scale", "p0", "reached", "median_steps_to_threshold",
             "held_out_success", "held_out_success_std", "jerk", "residual_norm"]
     widths = [max(len(c), *(len(fmt(r[c])) for r in rows)) for c in cols]
     print("  ".join(c.ljust(w) for c, w in zip(cols, widths)))
     for r in rows:
         print("  ".join(fmt(r[c]).ljust(w) for c, w in zip(cols, widths)))
+
+    methods, table = method_table(args, rows)
+    if table:
+        print("\nheld-out success at episode end (runs: mean ± std over seeds)")
+        cells = [[r["instance"]] + [("-" if r[m] is None else f"{r[m]:.3f}" +
+                                     (f" ± {r[f'{m}_std']:.3f}" if r[f"{m}_std"] is not None else ""))
+                                    for m in methods] for r in table]
+        header = ["instance"] + list(methods)
+        widths = [max(len(h), *(len(c[i]) for c in cells)) for i, h in enumerate(header)]
+        print("  ".join(h.ljust(w) for h, w in zip(header, widths)))
+        for c in cells:
+            print("  ".join(x.ljust(w) for x, w in zip(c, widths)))
+        if args.methods:
+            Path(args.methods).parent.mkdir(parents=True, exist_ok=True)
+            with open(args.methods, "w", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=list(table[0]))
+                writer.writeheader()
+                writer.writerows(table)
 
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

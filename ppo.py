@@ -5,7 +5,7 @@ import math
 import os
 import time
 from dataclasses import dataclass
-from typing import Optional
+from typing import Literal, Optional
 
 import numpy as np
 import torch
@@ -15,7 +15,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from envs import ACT_DIM, HORIZON, NOMINAL, OBS_DIM, make_envs, shift_of
 from evaluate import run_episodes
-from residual import ResidualAgent, ResidualWrapper, load_base
+from residual import ResidualAgent, ResidualWrapper, input_dim, load_base
 
 EVAL_SEED = 1_000_000  # evaluate.py holds out 2_000_000 and up
 
@@ -37,6 +37,22 @@ class Args:
     """multiplier on the block mass"""
     delay: int = 0
     """action delay in steps"""
+    reward: Literal["sparse", "dense", "staged", "push"] = "sparse"
+    """training reward (envs.PushEnv); evaluation always scores success, whatever the reward"""
+    time_feature: bool = False
+    """give actor and critic the fraction of the episode left (ResidualWrapper)"""
+    goal_feature: bool = False
+    """give actor and critic the block-to-goal vector (ResidualWrapper)"""
+    task_frame: bool = False
+    """observe and act in a frame that points from the block to the goal (ResidualWrapper); from scratch only"""
+    tanh_mean: bool = False
+    """squash the actor mean into [-1, 1] (ResidualAgent); for training from scratch"""
+    curriculum: bool = False
+    """start-state curriculum (envs.PushEnv.place_gripper): start with the gripper behind the block, widen the
+    angle as training success rises; evaluation always uses the usual starts"""
+    curriculum_target: float = 0.6
+    """training success on curriculum episodes at which the level rises by curriculum_step"""
+    curriculum_step: float = 0.05
     checkpoint: Optional[str] = None
     """resume from this checkpoint; repeat the original flags"""
 
@@ -97,23 +113,31 @@ def train(args):
     run_dir = f"runs/{args.exp_name or f'ppo_s{args.seed}_{int(time.time())}'}"
 
     torch.manual_seed(args.seed)
-    envs = make_envs(args.num_envs, num_workers=args.num_workers, **shift_of(vars(args)))
-    envs = ResidualWrapper(envs, load_base(args.bc), args.residual_scale)
-    agent = ResidualAgent(args.init_logstd, args.learn_std)
+    envs = make_envs(args.num_envs, num_workers=args.num_workers, reward=args.reward, **shift_of(vars(args)))
+    envs = ResidualWrapper(envs, load_base(args.bc), args.residual_scale, args.time_feature, args.goal_feature,
+                           args.task_frame)
+    agent = ResidualAgent(args.init_logstd, args.learn_std, args.time_feature, args.tanh_mean, args.goal_feature,
+                          args.task_frame)
     actor_params = [*agent.actor_mean.parameters(), agent.actor_logstd]
     optimizer = torch.optim.AdamW([dict(params=actor_params), dict(params=agent.critic.parameters())],
                                   eps=1e-5, weight_decay=1e-6)
 
     start_iteration, best_success = 1, -1.0
+    level = 0.0 if args.curriculum else None  # curriculum level (envs.PushEnv.place_gripper)
     if args.checkpoint:
         ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-        old = {**NOMINAL, **ckpt["args"]}  # checkpoints from before a shift existed ran it at its nominal value
-        for k in ("bc", "residual_scale", *NOMINAL):
+        # checkpoints from before a shift or the reward option existed ran it at its default
+        old = {**NOMINAL, "reward": "sparse", "time_feature": False, "tanh_mean": False, "goal_feature": False,
+               "task_frame": False,
+               **ckpt["args"]}
+        for k in ("bc", "residual_scale", "reward", "time_feature", "tanh_mean", "goal_feature", "task_frame", *NOMINAL):
             if old[k] != getattr(args, k):
                 raise ValueError(f"{k} is {getattr(args, k)} but the checkpoint used {old[k]}")
         agent.load_state_dict(ckpt["agent"])
         optimizer.load_state_dict(ckpt["optimizer"])
         start_iteration, best_success = ckpt["iteration"], ckpt["best_success"]
+        level = ckpt.get("curriculum_level", level)
+    envs.set_attr("curriculum", level)
 
     writer = SummaryWriter(run_dir)
     with open(f"{run_dir}/args.json", "w") as f:
@@ -123,7 +147,9 @@ def train(args):
     def evaluate_and_save(iteration):
         nonlocal best_success
         step = (iteration - 1) * batch_size
+        envs.set_attr("curriculum", None)
         metrics = {k: v.mean().item() for k, v in run_episodes(envs, agent.get_mean, args.eval_episodes, EVAL_SEED).items()}
+        envs.set_attr("curriculum", level)
         for k, v in metrics.items():
             writer.add_scalar(f"eval/{k}", v, step)
         print(f"step {step}: " + "  ".join(f"{k} {v:.3f}" for k, v in metrics.items()), flush=True)
@@ -133,14 +159,14 @@ def train(args):
         is_best = metrics["success_at_end"] > best_success
         best_success = max(best_success, metrics["success_at_end"])
         state = dict(agent=agent.state_dict(), optimizer=optimizer.state_dict(), iteration=iteration,
-                     best_success=best_success, args=vars(args))
+                     best_success=best_success, args=vars(args), curriculum_level=level)
         atomic_save(state, f"{run_dir}/last_ckpt.pt")
         if is_best:
             atomic_save(state, f"{run_dir}/best_ckpt.pt")
 
-    obs = torch.zeros(HORIZON, args.num_envs, OBS_DIM + ACT_DIM)
+    obs = torch.zeros(HORIZON, args.num_envs, input_dim(args.time_feature, args.goal_feature, args.task_frame))
     actions = torch.zeros(HORIZON, args.num_envs, ACT_DIM)
-    logprobs, rewards, values = (torch.zeros(HORIZON, args.num_envs) for _ in range(3))
+    logprobs, rewards, values, successes = (torch.zeros(HORIZON, args.num_envs) for _ in range(4))
 
     for iteration in range(start_iteration, num_iterations + 1):
         start_time = time.time()
@@ -157,13 +183,25 @@ def train(args):
         torch.manual_seed(seeds.pop())
 
         # rollout: one whole episode per env
-        next_obs, _ = envs.reset(seed=seeds)
+        next_obs, reset_info = envs.reset(seed=seeds)
         for t in range(HORIZON):
             obs[t] = next_obs
             with torch.no_grad():
                 actions[t], logprobs[t], _, values[t] = agent.get_action_and_value(next_obs)
-            next_obs, reward, *_ = envs.step(actions[t])
-            rewards[t] = reward + 1  # {-1, 0} to {0, 1}; same optimal policy at a fixed horizon
+            next_obs, reward, _, _, info = envs.step(actions[t])
+            # a constant shift, so the same optimal policy at a fixed horizon (sparse {-1, 0} becomes {0, 1})
+            rewards[t] = reward + 1
+            successes[t] = torch.as_tensor(info["is_success"], dtype=torch.float32)
+
+        if args.curriculum:
+            moved = torch.as_tensor(reset_info["curriculum"])
+            curriculum_success = successes[-1][moved].mean().item() if moved.any() else 0.0
+            writer.add_scalar("charts/curriculum_level", level, iteration * batch_size)
+            writer.add_scalar("train/success_curriculum", curriculum_success, iteration * batch_size)
+            if curriculum_success >= args.curriculum_target and level < 1:
+                level = min(1.0, level + args.curriculum_step)
+                envs.set_attr("curriculum", level)
+                print(f"step {iteration * batch_size}: curriculum level {level:.2f}", flush=True)
 
         agent.reward_norm.update(rewards)
         advantages = compute_gae(agent.reward_norm(rewards, center=False), values, args.gamma, args.gae_lambda)
@@ -199,7 +237,7 @@ def train(args):
 
         step = iteration * batch_size
         explained_var = 1 - (b_returns - values.flatten()).var() / (b_returns.var() + 1e-8)
-        for k, v in {"train/success_at_end": rewards[-1].mean(), "train/return": (rewards - 1).sum(0).mean(),
+        for k, v in {"train/success_at_end": successes[-1].mean(), "train/return": (rewards - 1).sum(0).mean(),
                      "losses/policy": pg_loss, "losses/value": v_loss, "losses/approx_kl": approx_kl,
                      "losses/explained_variance": explained_var, "charts/actor_lr": optimizer.param_groups[0]["lr"],
                      "charts/sps": batch_size / (time.time() - start_time)}.items():

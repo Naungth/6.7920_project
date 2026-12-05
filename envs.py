@@ -30,13 +30,77 @@ def describe(shift):
     return " ".join(f"{k}={v:g}" for k, v in shift.items() if v != NOMINAL[k]) or "nominal"
 
 
-class PushEnv(gym.Wrapper):
-    """FetchPush with a flat (observation, goal) vector and the dynamics shifts in NOMINAL."""
+REWARDS = ("sparse", "dense", "staged", "push")
+CURRICULUM_NOMINAL = 0.25  # share of training episodes left as they are while the curriculum is on
+CURRICULUM_DISTANCE = (0.07, 0.15)  # range of the gripper's distance from the block in a curriculum episode
+TABLE_MARGIN = 0.05  # curriculum starts keep the gripper at least this far inside the table edges
+# where the gripper descends, behind the block centre, as the scripted controller does: with half the 5 cm block
+# and a finger, 5.5 cm left too little room for a few cm of error, and descending knocked the block away
+PUSH_OFFSET = 0.07
+HOVER = 0.07  # height above the block to travel at, so the gripper goes over the block instead of into it
+ALIGNED = 0.03  # gripper within this of the push point in xy counts as lined up to descend
+REACHED = 0.04  # gripper within this of the push point counts as in position to push
 
-    def __init__(self, block_noise=0.0, friction=1.0, mass=1.0, delay=0):
+
+def staged_reward(gripper, block, goal, success):
+    """Shaped reward in [0, 1] that follows the scripted controller's plan, each stage worth more than the last:
+    reach a point HOVER above the push point (behind the block, on the far side from the goal), then descend to it,
+    then (only while there) move the block to the goal; 1 on success. The gripper starts at block height on the
+    goal side of the block in almost every episode, so a reward for the push point alone (ManiSkill's PushCube)
+    leads it into the block, which pushes the block away; that version did not learn in 1M steps."""
+    if success:
+        return 1.0
+    to_goal = goal[:2] - block[:2]
+    push_point = np.append(block[:2] - PUSH_OFFSET * to_goal / max(np.linalg.norm(to_goal), 1e-6), block[2])
+    if np.linalg.norm(gripper[:2] - push_point[:2]) > ALIGNED:
+        # tanh(10 d): steep within a few cm, where the policy has to line up precisely
+        return (1 - np.tanh(10 * np.linalg.norm(gripper - push_point - [0, 0, HOVER]))) / 4
+    # lined up: keep lining up (descending with a few cm of sideways error clips the block and knocks it away),
+    # and descend
+    xy = np.linalg.norm(gripper[:2] - push_point[:2])
+    reward = 1 + 0.5 * (1 - np.tanh(20 * xy)) + 0.5 * (1 - np.tanh(10 * abs(gripper[2] - push_point[2])))
+    if np.linalg.norm(gripper - push_point) < REACHED:
+        reward += 1 + (1 - np.tanh(5 * np.linalg.norm(goal - block)))
+    return reward / 4
+
+
+CONTACT_OFFSET = 0.044  # where the gripper sits behind the block centre while the scripted controller pushes
+IN_CONTACT = 0.03  # gripper within this of that point counts as pushing
+
+
+def push_reward(gripper, block, goal, success):
+    """Reward in [0, 1] in the style of ManiSkill's PushCube: approach the contact point (touching the block on the
+    far side from the goal, at block height), and while there, move the block to the goal, weighted triple; 1 on
+    success. The block term is half 1 - tanh(5 d), steep near the goal, and half linear out to 30 cm: tanh alone is
+    nearly flat for far goals, and PPO reached the block but did not push it when the goal was 15-30 cm away. The contact point is where pushing holds the gripper: with the target 7 cm behind the block instead,
+    pushing cost more reach reward than moving the block earned, and PPO learned to wait behind the block. (Not
+    gating the block term on contact learned less in a pilot.) Going straight for the contact point runs into the
+    block from the usual start, so this is meant for --curriculum."""
+    if success:
+        return 1.0
+    to_goal = goal[:2] - block[:2]
+    contact = np.append(block[:2] - CONTACT_OFFSET * to_goal / max(np.linalg.norm(to_goal), 1e-6), block[2])
+    reward = 1 - np.tanh(5 * np.linalg.norm(gripper - contact))
+    if np.linalg.norm(gripper - contact) < IN_CONTACT:
+        distance = np.linalg.norm(goal - block)
+        reward += 3 * (0.5 * (1 - np.tanh(5 * distance)) + 0.5 * (1 - min(distance, 0.3) / 0.3))
+    return reward / 4
+
+
+class PushEnv(gym.Wrapper):
+    """FetchPush with a flat (observation, goal) vector and the dynamics shifts in NOMINAL.
+
+    reward: "sparse" is -1 until the block is within 5 cm of the goal, then 0; "dense" is minus the block-goal
+    distance in metres (FetchPushDense); "staged" is staged_reward; "push" is push_reward. Success is info["is_success"] for all three."""
+
+    def __init__(self, block_noise=0.0, friction=1.0, mass=1.0, delay=0, reward="sparse"):
+        if reward not in REWARDS:
+            raise ValueError(f"reward is {reward!r}, not one of {REWARDS}")
         gym.register_envs(gymnasium_robotics)
-        super().__init__(gym.make("FetchPush-v4", max_episode_steps=HORIZON))
-        self.block_noise, self.delay = block_noise, int(delay)
+        super().__init__(gym.make("FetchPushDense-v4" if reward == "dense" else "FetchPush-v4",
+                                  max_episode_steps=HORIZON))
+        self.block_noise, self.delay, self.reward = block_noise, int(delay), reward
+        self.curriculum = None  # start-state curriculum level in [0, 1], set by ppo.py; None leaves resets as is
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32)
 
         # resets only touch the simulation state, so model changes last for the life of the env
@@ -50,6 +114,10 @@ class PushEnv(gym.Wrapper):
         model.body_mass[body] *= mass
         model.body_inertia[body] *= mass
         mujoco.mj_setConst(model, data)
+        mujoco.mj_forward(model, data)
+        [top] = np.flatnonzero(model.geom_bodyid == table)
+        self.table = (data.geom_xpos[top, :2] - model.geom_size[top, :2] + TABLE_MARGIN,
+                      data.geom_xpos[top, :2] + model.geom_size[top, :2] - TABLE_MARGIN)
 
     def flatten(self, obs):
         flat = np.concatenate([obs["observation"], obs["desired_goal"]])
@@ -62,11 +130,43 @@ class PushEnv(gym.Wrapper):
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
         self.pending = collections.deque([np.zeros(ACT_DIM, np.float32)] * self.delay)
+        if self.curriculum is not None:
+            moved = self.place_gripper(obs) if self.unwrapped.np_random.uniform() >= CURRICULUM_NOMINAL else None
+            info["curriculum"] = moved is not None
+            obs = obs if moved is None else moved
         return self.flatten(obs), info
+
+    def place_gripper(self, obs):
+        """Start-state curriculum: before the episode starts, move the gripper (over the block, so the block stays
+        put) to block height at a random distance in CURRICULUM_DISTANCE from the block, at an angle from straight
+        behind it (the far side from the goal) of up to curriculum * 180 degrees. At 0 the policy only has to push;
+        at 1 the angle is uniform, which includes the usual start, with the gripper on the goal side of the block.
+        The episode then runs its full HORIZON steps. None if the spot is off the table."""
+        env = self.unwrapped
+        block, goal = obs["observation"][3:6], obs["desired_goal"]
+        behind = (block[:2] - goal[:2]) / max(np.linalg.norm(block[:2] - goal[:2]), 1e-6)
+        angle = env.np_random.uniform(-1, 1) * self.curriculum * np.pi
+        rotation = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        xy = block[:2] + env.np_random.uniform(*CURRICULUM_DISTANCE) * rotation @ behind
+        low, high = self.table
+        if not np.all((low <= xy) & (xy <= high)):
+            return None
+        gripper = obs["observation"][:3]
+        target = np.append(xy, gripper[2])
+        for waypoint, tolerance in ((gripper + [0, 0, 0.1], 0.01), (target + [0, 0, 0.1], 0.01), (target, 0.005)):
+            for _ in range(30):  # proportional control with ordinary actions, outside the episode's step count
+                error = waypoint - gripper
+                if np.linalg.norm(error) < tolerance:
+                    break
+                gripper = env.step(np.append(np.clip(20 * error, -1, 1), 0).astype(np.float32))[0]["observation"][:3]
+        return env._get_obs()
 
     def step(self, action):
         self.pending.append(np.asarray(action, np.float32))
         obs, reward, terminated, truncated, info = self.env.step(self.pending.popleft())
+        if self.reward in ("staged", "push"):  # from the true positions, before any observation noise
+            reward = (staged_reward if self.reward == "staged" else push_reward)(obs["observation"][:3], obs["observation"][3:6], obs["desired_goal"],
+                                   info["is_success"])
         return self.flatten(obs), reward, terminated, truncated, info
 
 
@@ -75,13 +175,13 @@ def default_workers():
     return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
 
 
-def make_envs(num_envs, parallel=True, num_workers=None, **shift):
+def make_envs(num_envs, parallel=True, num_workers=None, reward="sparse", **shift):
     """Vector env without auto-reset: every episode lasts HORIZON steps, so callers reset all envs together.
 
     parallel runs the envs in at most num_workers processes (default: one per CPU), several envs each. Each
     process costs about 110 MB, so one process per env (gymnasium's AsyncVectorEnv) ran out of memory with
     40 envs and two runs at once. Results do not depend on num_workers: env i is always seeded the same way."""
-    fns = [functools.partial(PushEnv, **shift)] * num_envs
+    fns = [functools.partial(PushEnv, reward=reward, **shift)] * num_envs
     if not parallel:
         return gym.vector.SyncVectorEnv(fns, autoreset_mode=gym.vector.AutoresetMode.DISABLED)
     return WorkerVectorEnv(fns, min(num_envs, num_workers or default_workers()))
@@ -95,6 +195,9 @@ def _worker(conn, fns):
             if command == "close":
                 break
             try:
+                if command == "set_attr":
+                    conn.send((True, envs.set_attr(*arg)))
+                    continue
                 conn.send((True, envs.reset(seed=arg) if command == "reset" else envs.step(arg)))
             except Exception as e:
                 conn.send((False, e))
@@ -153,6 +256,10 @@ class WorkerVectorEnv(gym.vector.VectorEnv):
         results = self._call("step", [actions[s] for s in self.slices])
         obs, reward, terminated, truncated = (np.concatenate([r[i] for r in results]) for i in range(4))
         return obs, reward, terminated, truncated, self._merge_infos([r[4] for r in results])
+
+    def set_attr(self, name, value):
+        """Set an attribute of every env to the same value."""
+        self._call("set_attr", [(name, value)] * len(self.conns))
 
     def close_extras(self, **kwargs):
         for conn in self.conns:

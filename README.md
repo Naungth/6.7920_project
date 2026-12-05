@@ -18,6 +18,7 @@ uv run python demos.py --out runs/demos.npz                                 # 10
 uv run python bc.py --demos runs/demos.npz --out runs/bc.pt                 # base policy
 uv run python ppo.py --bc runs/bc.pt --exp-name res_s1                      # residual on BC
 uv run python ppo.py --init-logstd 0 --learn-std --exp-name scratch_s1      # PPO from scratch
+uv run python ppo.py --init-logstd 0 --learn-std --reward dense --exp-name dense_s1   # from scratch, shaped reward
 uv run python evaluate.py --checkpoint runs/res_s1/last_ckpt.pt --out results/res_s1.json
 uv run python evaluate.py --bc runs/bc.pt                                   # BC alone
 uv run python evaluate.py --scripted                                        # scripted controller
@@ -30,15 +31,15 @@ Every script takes the shifts `--friction`, `--mass`, `--delay` and `--block-noi
 uv run python ppo.py --bc runs/bc.pt --friction 0.3 --exp-name res_friction0.3_s1
 uv run python evaluate.py --bc runs/bc.pt --friction 1 0.5 0.3 --delay 0 1 --out results/bc_grid.json  # every combination
 uv run python demos.py --friction 0.3 --out runs/demos_friction0.3.npz      # method (v): BC on shifted demos
-uv run python analyze.py --out results/summary.csv --plot results/p0_vs_speed.png
+uv run python analyze.py --out results/summary.csv --methods results/methods.csv   # per run group; success per method
 uv run python plots.py --out figures                                        # report figures and diagrams
 ```
 
-`bash experiments.sh smoke` runs every stage below with tiny settings (1 seed, 4k steps, 20 episodes) in a temporary directory, in a few minutes and about 1 GB, then checks that every output exists. Use it to check the pipeline end to end; it touches nothing in the current directory.
+`bash experiments.sh smoke` runs every stage below with tiny settings (1 seed, 4k steps, 20 episodes) in a temporary directory, in a few minutes and about 1 GB, then checks that every output exists. Use it to check the pipeline end to end; it touches nothing outside that directory.
 
-`bash experiments.sh local` runs every experiment on this machine: demos and BC, BC and scripted baselines on every instance, BC retrained on shifted demos, the PPO grid with ablations, then `analyze.py` and `plots.py`. It is resumable: rerun it after an interruption. Settings are environment variables listed at the top of the script (`JOBS`, `SEEDS`, `STEPS`, `HARD`, ...). Two runs at once (`JOBS=2`) peak at about 4.5 GB; each extra job adds about 2 GB.
+`bash experiments.sh local` runs every experiment on this machine: demos and BC, BC and scripted baselines on every instance, BC retrained on shifted demos, the PPO grid with ablations, then `analyze.py` and `plots.py`. Each experiment gets its own folder, `experiments/<NAME>/`, with its `runs/`, `results/`, `logs/`, `figures/` and a `settings.txt` recording the settings and code version of every invocation, so experiments never overwrite each other. `NAME` defaults to the date and time; set it to name an experiment (`NAME=final bash experiments.sh local`). It is resumable: rerun it with the same `NAME` after an interruption; the other stages (`report`, `check`, ...) need `NAME` too. Settings are environment variables listed at the top of the script (`JOBS`, `SEEDS`, `STEPS`, `HARD`, ...). Two runs at once (`JOBS=2`) peak at about 4.5 GB; each extra job adds about 2 GB.
 
-On Engaging, run `bash experiments.sh prep` and `bash experiments.sh baselines`, then `bash experiments.sh cluster` prints one `sbatch` line per run group for `cluster/train.sbatch` (one array task per seed).
+On Engaging, run `NAME=<name> bash experiments.sh prep` and `NAME=<name> bash experiments.sh baselines`, then `NAME=<name> bash experiments.sh cluster` prints one `sbatch` line per run group for `cluster/train.sbatch` (one array task per seed), submitted from the experiment folder.
 
 ## Files
 
@@ -49,7 +50,7 @@ On Engaging, run `bash experiments.sh prep` and `bash experiments.sh baselines`,
 - `ppo.py`: training
 - `evaluate.py`: held-out evaluation, same episodes for every policy
 - `analyze.py`: steps to 80% success, held-out results and BC success p0 per run group
-- `plots.py`: report figures (baselines, learning curves, p0 vs gain, jerk) and the method and pipeline diagrams
+- `plots.py`: report figures (success of every method, baselines, learning curves, p0 vs gain, jerk) and the method and pipeline diagrams
 
 ## Development notes
 
@@ -57,6 +58,11 @@ On Engaging, run `bash experiments.sh prep` and `bash experiments.sh baselines`,
 - Every episode is exactly 50 steps with no early termination. One rollout is one whole episode per env, so there is no done handling or auto-reset; adding termination means changing `compute_gae` and the rollout.
 - The value after step 50 is 0 (finite horizon). The observation has no time index, so the critic cannot see how many steps are left. Adding one is untested.
 - PPO trains on `reward + 1`, then divides by a running std. `train/return` logs the original reward.
+- `--reward dense` trains on minus the block-goal distance (`FetchPushDense-v4`) instead of the sparse reward; `--reward staged` on `envs.staged_reward`, which rewards hovering over a point behind the block, descending to it, then pushing. These are from-scratch baselines with reward shaping (method iii), not the proposal's sparse setting. Success is always `info["is_success"]`, the same as `reward == 0` for the sparse reward, so evaluation does not depend on the training reward. In pilots (2M steps) neither learned to push: the gripper starts on the goal side of the block and never learned to go around it.
+- `--time-feature` gives actor and critic the fraction of the episode left; without it the critic cannot fit a shaped return over a fixed horizon.
+- `--curriculum` is a start-state curriculum for training from scratch (`envs.PushEnv.place_gripper`): before most training episodes, a small controller lifts the gripper over the block and sets it down behind it (the far side from the goal), so the policy only has to push; the allowed angle around the block widens toward the usual start as training success passes `--curriculum-target`. Block, goal and dynamics are unchanged, and evaluation always uses the usual starts. `--reward push` (`envs.push_reward`: reach the push point, then push) is meant for it.
+- `--tanh-mean` squashes the actor mean into the [-1, 1] action box and `--goal-feature` adds the block-to-goal vector to the observation; both are for training from scratch. Without `--tanh-mean`, 15-25% of action components had means outside the box, where every sample clips to the same action and PPO gets no signal.
+- From-scratch pilots (FetchPush, 3M steps): the best combination, `--curriculum --reward push --tanh-mean --goal-feature --time-feature --learn-std --init-logstd -0.5 --num-envs 100`, reached 15.5% success on the usual starts with seed 1 but 4.5% (chance is about 6%) with seed 2, and runs with a longer or lower learning-rate schedule stayed at chance. PPO from scratch is not reliable here.
 
 **Memory**
 - `make_envs` runs the envs in at most `--num-workers` processes (4 by default, CPUs / `JOBS` in `experiments.sh`, the allocation on Engaging), several envs each, forked from a server that imported only `envs.py`. Each process costs about 100 MB before its first env and each env about 10 MB more. gymnasium's `AsyncVectorEnv` used one spawned process per env, which re-imported torch, so one 40-env run took about 4.8 GB and `experiments.sh local` with two at once ran this 18 GB laptop out of memory (macOS jetsam reports: 126 to 211 Python processes holding 26 GB). One run now takes about 1.5 GB with 4 workers. `experiments.sh local` and `train` refuse to start twice in one directory.
@@ -99,7 +105,7 @@ On Engaging, run `bash experiments.sh prep` and `bash experiments.sh baselines`,
 
 ## To do
 
-- Run `bash experiments.sh local`
+- Run `NAME=<name> bash experiments.sh local`
 
 ## Credits
 

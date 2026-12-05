@@ -65,8 +65,8 @@ def run_episodes(envs, policy, num_episodes, seed):
         success, norms, actions = [], [], []
         for _ in range(HORIZON):
             u = policy(obs)
-            obs, reward, *_ = envs.step(u)
-            success.append(reward == 0)
+            obs, _, _, _, info = envs.step(u)
+            success.append(torch.as_tensor(info["is_success"]) > 0)  # the same with sparse and dense rewards
             norms.append((envs.scale * u).norm(dim=-1))
             actions.append(envs.action[:, :3])  # commanded, before any delay; the gripper dimension does nothing
         success = torch.stack(success)
@@ -86,10 +86,14 @@ def main(args):
     if args.checkpoint:
         ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
         cfg = ckpt["args"]
-        agent = ResidualAgent()
+        time_feature = cfg.get("time_feature", False)
+        goal_feature, task_frame = cfg.get("goal_feature", False), cfg.get("task_frame", False)
+        agent = ResidualAgent(time_feature=time_feature, tanh_mean=cfg.get("tanh_mean", False),
+                              goal_feature=goal_feature, task_frame=task_frame)
         agent.load_state_dict(ckpt["agent"])
         policy, base, scale, trained = agent.get_mean, load_base(cfg["bc"]), cfg["residual_scale"], shift_of(cfg)
     else:
+        time_feature = goal_feature = task_frame = False
         base = scripted_base if args.scripted else load_base(args.bc)
         policy, scale, trained = lambda obs: torch.zeros(len(obs), ACT_DIM), 0.0, dict(NOMINAL)
 
@@ -97,7 +101,8 @@ def main(args):
     results = []
     for values in itertools.product(*grid.values()):
         shift = dict(zip(grid, values))
-        envs = ResidualWrapper(make_envs(args.num_envs, num_workers=args.num_workers, **shift), base, scale)
+        envs = ResidualWrapper(make_envs(args.num_envs, num_workers=args.num_workers, **shift), base, scale,
+                               time_feature, goal_feature, task_frame)
         episodes = run_episodes(envs, policy, args.num_episodes, args.seed)
         envs.close()
         row = {k: v.mean().item() for k, v in episodes.items()}

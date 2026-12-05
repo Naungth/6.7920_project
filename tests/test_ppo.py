@@ -73,3 +73,18 @@ def test_resume_rejects_a_different_setup(tmp_path, monkeypatch):
     ppo.train(ppo.Args(exp_name="a", num_envs=2, total_timesteps=0, eval_episodes=2))
     with pytest.raises(ValueError, match="block_noise"):
         ppo.train(ppo.Args(checkpoint="runs/a/last_ckpt.pt", num_envs=2, block_noise=0.01))
+
+
+def test_time_feature_counts_down_and_trains_and_evaluates(tmp_path, monkeypatch):
+    envs = ResidualWrapper(make_envs(1, parallel=False), lambda obs: torch.zeros(len(obs), ACT_DIM), 1.0, True)
+    obs, _ = envs.reset(seed=0)
+    assert obs.shape[-1] == OBS_DIM + ACT_DIM + 1 and obs[0, -1] == 1
+    for t in range(HORIZON):
+        obs, *_ = envs.step(torch.zeros(1, ACT_DIM))
+    assert obs[0, -1] == 0
+    monkeypatch.chdir(tmp_path)
+    ppo.train(ppo.Args(exp_name="t", num_envs=2, total_timesteps=200, eval_episodes=2, time_feature=True,
+                       reward="staged"))
+    evaluate.main(evaluate.Args(checkpoint="runs/t/last_ckpt.pt", num_episodes=2, num_envs=2, out="r.json"))
+    with pytest.raises(ValueError, match="time_feature"):
+        ppo.train(ppo.Args(checkpoint="runs/t/last_ckpt.pt", num_envs=2, reward="staged"))

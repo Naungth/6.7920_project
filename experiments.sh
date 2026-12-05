@@ -3,14 +3,19 @@
 # skipped, unfinished PPO runs resume from their last checkpoint.
 #
 #     bash experiments.sh local      # run everything on this machine, then analyze.py and plots.py
-#     bash experiments.sh cluster    # print sbatch lines for the PPO runs (run "prep" and "baselines" first)
-#     bash experiments.sh prep|baselines|retrain|train|report|check    # one stage locally
+#     NAME=<name> bash experiments.sh local    # resume (or start) the experiment <name>
+#     NAME=<name> bash experiments.sh cluster  # print sbatch lines for the PPO runs (run "prep" and "baselines" first)
+#     NAME=<name> bash experiments.sh prep|baselines|retrain|train|report|check    # one stage locally
 #     bash experiments.sh smoke      # every stage with tiny settings in a temporary directory: the end-to-end check
+#
+# Every experiment has its own folder, experiments/<NAME>/ next to this script (EXPERIMENTS to put them elsewhere),
+# holding its runs/, results/, logs/ and figures/, and settings.txt with the settings and code version of each
+# invocation; nothing outside it is written, so experiments never overwrite each other. NAME defaults to the date
+# and time for "local"; the other stages need it.
 #
 # Settings (environment variables): JOBS PPO runs at once (2), WORKERS env processes per run (CPUs / JOBS; about
 # 110 MB each), SEEDS per method (5), STEPS env steps per run (2000000), EVAL_EPISODES in-training eval episodes
-# (240), HELD_OUT held-out episodes (500), HARD the ablation instance (delay2). Outputs: runs/, results/, logs/,
-# figures/, under the current directory.
+# (240), HELD_OUT held-out episodes (500), HARD the ablation instance (delay2).
 
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -42,6 +47,8 @@ flags_of() { for i in "${INSTANCES[@]}"; do [ "${i%%:*}" = "$1" ] && { echo "${i
 # eval every 20 iterations: at 240 episodes, evaluation then adds about 30% to the training steps
 COMMON="--total-timesteps $STEPS --eval-episodes $EVAL_EPISODES --eval-freq 20"
 LOCAL="--num-workers $WORKERS"  # the cluster gives each run its own CPUs
+# engineered PPO (see README): start-state curriculum, shaped push reward, push-frame observations and actions
+ENG="--curriculum --reward push --tanh-mean --goal-feature --task-frame --time-feature --learn-std --init-logstd -0.5 --num-envs 100"
 
 prep() {
   mkdir -p runs results logs
@@ -74,6 +81,8 @@ joblist() {  # one line per PPO run: name seed flags
       name=${i%%:*} flags=${i#*:}
       echo "res_$name $s --bc $BC $flags"
       echo "scratch_$name $s --init-logstd 0 --learn-std $flags"
+      echo "engscratch_$name $s $ENG $flags"
+      echo "engres_$name $s --bc $BC $ENG $flags"
     done
     # alpha 0.1 with warm-up is the main run res_$HARD
     echo "abl_alpha0.3_$HARD $s --bc $BC --residual-scale 0.3 $(flags_of "$HARD")"
@@ -106,7 +115,7 @@ train() {
 }
 
 report() {
-  $PY "$HERE/analyze.py" --threshold "${THRESHOLD:-0.8}" --out results/summary.csv
+  $PY "$HERE/analyze.py" --threshold "${THRESHOLD:-0.8}" --out results/summary.csv --methods results/methods.csv
   $PY "$HERE/plots.py" --out figures
 }
 
@@ -115,18 +124,36 @@ lock() {  # a second copy in the same directory would double the processes and m
   trap 'rmdir .experiments.lock' EXIT
 }
 
+enter() {  # move into this experiment's folder, creating it, and record how it was run
+  if [ -z "${NAME:-}" ]; then
+    [ "$1" = local ] || { echo "set NAME to the experiment (a folder in $EXPERIMENTS)"; exit 1; }
+    NAME=$(date +%Y%m%d_%H%M)
+  fi
+  export NAME
+  mkdir -p "$EXPERIMENTS/$NAME"
+  cd "$EXPERIMENTS/$NAME"
+  { echo "$(date '+%Y-%m-%d %H:%M') $1: JOBS=$JOBS WORKERS=$WORKERS SEEDS=$SEEDS STEPS=$STEPS EVAL_EPISODES=$EVAL_EPISODES HELD_OUT=$HELD_OUT HARD=$HARD"
+    echo "  code: $(git -C "$HERE" rev-parse --short HEAD 2> /dev/null || echo unknown)$(git -C "$HERE" diff --quiet HEAD 2> /dev/null || echo ' (with uncommitted changes)')"
+  } >> settings.txt
+  echo "experiment $NAME in $PWD (resume with NAME=$NAME)"
+}
+
+EXPERIMENTS=${EXPERIMENTS:-$HERE/experiments}
+case "${1:-}" in
+  local|train|prep|baselines|retrain|report|check|cluster) enter "$1" ;;
+esac
+
 case "${1:-}" in
   local) lock; prep; baselines; retrain; train; report ;;
   train) lock; train ;;
-  smoke)  # a few minutes and about 1 GB; touches nothing in the current directory
+  smoke)  # a few minutes and about 1 GB; touches nothing outside a temporary directory
     dir=${SMOKE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/push_smoke.XXXXXX")}
     echo "smoke test in $dir"
-    cd "$dir"
-    export SEEDS=1 STEPS=4000 EVAL_EPISODES=20 HELD_OUT=20 JOBS=1 WORKERS=${WORKERS:-4} THRESHOLD=0.01
-    bash "$HERE/experiments.sh" local && bash "$HERE/experiments.sh" check && echo "smoke test passed; outputs in $dir" ;;
+    export EXPERIMENTS=$dir NAME=smoke SEEDS=1 STEPS=4000 EVAL_EPISODES=20 HELD_OUT=20 JOBS=1 WORKERS=${WORKERS:-4} THRESHOLD=0.01
+    bash "$HERE/experiments.sh" local && bash "$HERE/experiments.sh" check && echo "smoke test passed; outputs in $dir/smoke" ;;
   check)  # every expected output exists
     missing=0
-    for f in runs/demos.npz $BC figures/curves.png results/summary.csv; do [ -f "$f" ] || { echo "missing $f"; missing=1; }; done
+    for f in runs/demos.npz $BC figures/curves.png figures/success.png results/summary.csv results/methods.csv; do [ -f "$f" ] || { echo "missing $f"; missing=1; }; done
     for i in "${INSTANCES[@]}"; do
       name=${i%%:*}
       for f in "results/bc_$name.json" "results/scripted_$name.json"; do [ -f "$f" ] || { echo "missing $f"; missing=1; }; done
@@ -141,7 +168,7 @@ case "${1:-}" in
   cluster)
     # one array job per (name, flags); seeds are the array index
     joblist | awk '$2 == 1' | while read -r name seed flags; do
-      echo "NAME=$name FLAGS=\"$COMMON $flags\" sbatch --array=1-$SEEDS cluster/train.sbatch"
+      echo "cd $PWD && mkdir -p logs && CODE=$HERE NAME=$name FLAGS=\"$COMMON $flags\" sbatch --array=1-$SEEDS $HERE/cluster/train.sbatch"
     done ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,18p' "$0"; exit 1 ;;
 esac
