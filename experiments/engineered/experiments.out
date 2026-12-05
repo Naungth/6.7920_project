@@ -1,0 +1,243 @@
+experiment engineered in /Users/naung/86Fall/RL/Project/6.7920_project/experiments/engineered (resume with NAME=engineered)
+195 PPO runs, 2 at a time with 5 env processes each
+20:51 start engscratch_nominal_s1
+20:51 start engres_nominal_s1
+21:01 done  engres_nominal_s1: nominal: success_at_end 0.770 [0.731, 0.805]  success_once 0.866  residual_norm 0.110  jerk 0.256
+21:01 start engscratch_friction0.5_s1
+21:02 done  engscratch_nominal_s1: nominal: success_at_end 0.480 [0.437, 0.524]  success_once 0.482  residual_norm 0.794  jerk 0.322
+21:02 start engres_friction0.5_s1
+21:12 done  engscratch_friction0.5_s1: friction=0.5: success_at_end 0.582 [0.538, 0.624]  success_once 0.606  residual_norm 0.838  jerk 0.346
+21:12 start engscratch_friction0.3_s1
+21:12 done  engres_friction0.5_s1: friction=0.5: success_at_end 0.746 [0.706, 0.782]  success_once 0.842  residual_norm 0.112  jerk 0.235
+21:12 start engres_friction0.3_s1
+21:22 done  engres_friction0.3_s1: friction=0.3: success_at_end 0.708 [0.667, 0.746]  success_once 0.854  residual_norm 0.106  jerk 0.238
+21:22 start engscratch_mass2_s1
+21:23 done  engscratch_friction0.3_s1: friction=0.3: success_at_end 0.150 [0.121, 0.184]  success_once 0.168  residual_norm 0.885  jerk 0.333
+21:23 start engres_mass2_s1
+21:33 done  engscratch_mass2_s1: mass=2: success_at_end 0.826 [0.790, 0.857]  success_once 0.832  residual_norm 0.756  jerk 0.395
+21:33 start engscratch_mass3_s1
+21:33 done  engres_mass2_s1: mass=2: success_at_end 0.750 [0.710, 0.786]  success_once 0.832  residual_norm 0.113  jerk 0.258
+21:33 start engres_mass3_s1
+21:43 done  engres_mass3_s1: mass=3: success_at_end 0.768 [0.729, 0.803]  success_once 0.848  residual_norm 0.112  jerk 0.255
+21:43 start engscratch_noise0.01_s1
+21:44 done  engscratch_mass3_s1: mass=3: success_at_end 0.874 [0.842, 0.900]  success_once 0.896  residual_norm 0.841  jerk 0.362
+21:44 start engres_noise0.01_s1
+21:54 done  engres_noise0.01_s1: block_noise=0.01: success_at_end 0.468 [0.425, 0.512]  success_once 0.644  residual_norm 0.122  jerk 0.579
+21:54 start engscratch_noise0.02_s1
+21:54 done  engscratch_noise0.01_s1: block_noise=0.01: success_at_end 0.866 [0.833, 0.893]  success_once 0.888  residual_norm 0.988  jerk 1.013
+21:54 start engres_noise0.02_s1
+22:04 done  engres_noise0.02_s1: block_noise=0.02: success_at_end 0.148 [0.120, 0.182]  success_once 0.334  residual_norm 0.125  jerk 0.951
+22:04 start engscratch_delay1_s1
+22:05 done  engscratch_noise0.02_s1: block_noise=0.02: success_at_end 0.830 [0.795, 0.860]  success_once 0.846  residual_norm 1.059  jerk 1.327
+22:05 start engres_delay1_s1
+22:14 done  engres_delay1_s1: delay=1: success_at_end 0.550 [0.506, 0.593]  success_once 0.672  residual_norm 0.107  jerk 0.505
+22:14 start engscratch_delay2_s1
+22:14 done  engscratch_delay1_s1: delay=1: success_at_end 0.638 [0.595, 0.679]  success_once 0.664  residual_norm 0.936  jerk 0.283
+22:14 start engres_delay2_s1
+22:24 done  engres_delay2_s1: delay=2: success_at_end 0.416 [0.374, 0.460]  success_once 0.644  residual_norm 0.111  jerk 0.573
+22:24 start engscratch_nominal_s2
+22:25 done  engscratch_delay2_s1: delay=2: success_at_end 0.576 [0.532, 0.619]  success_once 0.578  residual_norm 1.006  jerk 0.323
+22:25 start engres_nominal_s2
+22:34 done  engres_nominal_s2: nominal: success_at_end 0.772 [0.733, 0.807]  success_once 0.850  residual_norm 0.116  jerk 0.256
+22:34 start engscratch_friction0.5_s2
+22:34 done  engscratch_nominal_s2: nominal: success_at_end 0.146 [0.118, 0.180]  success_once 0.150  residual_norm 0.775  jerk 0.327
+22:34 start engres_friction0.5_s2
+22:44 done  engres_friction0.5_s2: friction=0.5: success_at_end 0.772 [0.733, 0.807]  success_once 0.882  residual_norm 0.108  jerk 0.253
+22:44 start engscratch_friction0.3_s2
+22:45 done  engscratch_friction0.5_s2: friction=0.5: success_at_end 0.146 [0.118, 0.180]  success_once 0.152  residual_norm 1.002  jerk 0.317
+22:45 start engres_friction0.3_s2
+22:54 done  engres_friction0.3_s2: friction=0.3: success_at_end 0.752 [0.712, 0.788]  success_once 0.858  residual_norm 0.112  jerk 0.241
+22:54 start engscratch_mass2_s2
+22:55 done  engscratch_friction0.3_s2: friction=0.3: success_at_end 0.096 [0.073, 0.125]  success_once 0.106  residual_norm 0.956  jerk 0.402
+22:55 start engres_mass2_s2
+23:04 done  engres_mass2_s2: mass=2: success_at_end 0.736 [0.696, 0.773]  success_once 0.828  residual_norm 0.114  jerk 0.263
+23:04 start engscratch_mass3_s2
+23:05 done  engscratch_mass2_s2: mass=2: success_at_end 0.356 [0.315, 0.399]  success_once 0.358  residual_norm 0.687  jerk 0.301
+23:05 start engres_mass3_s2
+23:15 done  engres_mass3_s2: mass=3: success_at_end 0.746 [0.706, 0.782]  success_once 0.832  residual_norm 0.114  jerk 0.277
+23:15 start engscratch_noise0.01_s2
+23:16 done  engscratch_mass3_s2: mass=3: success_at_end 0.102 [0.078, 0.132]  success_once 0.104  residual_norm 0.752  jerk 0.282
+23:16 start engres_noise0.01_s2
+23:25 done  engres_noise0.01_s2: block_noise=0.01: success_at_end 0.438 [0.395, 0.482]  success_once 0.652  residual_norm 0.114  jerk 0.576
+23:25 start engscratch_noise0.02_s2
+23:26 done  engscratch_noise0.01_s2: block_noise=0.01: success_at_end 0.234 [0.199, 0.273]  success_once 0.242  residual_norm 1.038  jerk 0.923
+23:26 start engres_noise0.02_s2
+23:36 done  engres_noise0.02_s2: block_noise=0.02: success_at_end 0.136 [0.109, 0.169]  success_once 0.268  residual_norm 0.117  jerk 0.933
+23:36 start engscratch_delay1_s2
+23:36 done  engscratch_noise0.02_s2: block_noise=0.02: success_at_end 0.146 [0.118, 0.180]  success_once 0.156  residual_norm 1.193  jerk 1.216
+23:36 start engres_delay1_s2
+23:47 done  engres_delay1_s2: delay=1: success_at_end 0.538 [0.494, 0.581]  success_once 0.708  residual_norm 0.109  jerk 0.504
+23:47 start engscratch_delay2_s2
+23:48 done  engscratch_delay1_s2: delay=1: success_at_end 0.178 [0.147, 0.214]  success_once 0.182  residual_norm 0.951  jerk 0.284
+23:48 start engres_delay2_s2
+23:58 done  engres_delay2_s2: delay=2: success_at_end 0.340 [0.300, 0.383]  success_once 0.566  residual_norm 0.113  jerk 0.585
+23:58 start engscratch_nominal_s3
+23:58 done  engscratch_delay2_s2: delay=2: success_at_end 0.198 [0.165, 0.235]  success_once 0.206  residual_norm 0.926  jerk 0.319
+23:58 start engres_nominal_s3
+00:09 done  engres_nominal_s3: nominal: success_at_end 0.770 [0.731, 0.805]  success_once 0.836  residual_norm 0.113  jerk 0.257
+00:09 start engscratch_friction0.5_s3
+00:10 done  engscratch_nominal_s3: nominal: success_at_end 0.720 [0.679, 0.758]  success_once 0.726  residual_norm 0.732  jerk 0.318
+00:10 start engres_friction0.5_s3
+00:21 done  engres_friction0.5_s3: friction=0.5: success_at_end 0.750 [0.710, 0.786]  success_once 0.880  residual_norm 0.113  jerk 0.241
+00:21 start engscratch_friction0.3_s3
+00:22 done  engscratch_friction0.5_s3: friction=0.5: success_at_end 0.182 [0.151, 0.218]  success_once 0.198  residual_norm 0.861  jerk 0.322
+00:22 start engres_friction0.3_s3
+00:32 done  engres_friction0.3_s3: friction=0.3: success_at_end 0.742 [0.702, 0.778]  success_once 0.880  residual_norm 0.112  jerk 0.219
+00:32 start engscratch_mass2_s3
+00:33 done  engscratch_friction0.3_s3: friction=0.3: success_at_end 0.096 [0.073, 0.125]  success_once 0.108  residual_norm 0.992  jerk 0.338
+00:33 start engres_mass2_s3
+00:43 done  engres_mass2_s3: mass=2: success_at_end 0.762 [0.723, 0.797]  success_once 0.858  residual_norm 0.120  jerk 0.257
+00:43 start engscratch_mass3_s3
+00:43 done  engscratch_mass2_s3: mass=2: success_at_end 0.476 [0.433, 0.520]  success_once 0.486  residual_norm 0.699  jerk 0.299
+00:43 start engres_mass3_s3
+00:53 done  engres_mass3_s3: mass=3: success_at_end 0.756 [0.716, 0.792]  success_once 0.840  residual_norm 0.115  jerk 0.263
+00:53 start engscratch_noise0.01_s3
+00:54 done  engscratch_mass3_s3: mass=3: success_at_end 0.186 [0.154, 0.222]  success_once 0.194  residual_norm 0.792  jerk 0.312
+00:54 start engres_noise0.01_s3
+01:04 done  engres_noise0.01_s3: block_noise=0.01: success_at_end 0.470 [0.427, 0.514]  success_once 0.600  residual_norm 0.126  jerk 0.572
+01:04 start engscratch_noise0.02_s3
+01:04 done  engscratch_noise0.01_s3: block_noise=0.01: success_at_end 0.282 [0.244, 0.323]  success_once 0.288  residual_norm 0.976  jerk 1.034
+01:04 start engres_noise0.02_s3
+01:13 done  engres_noise0.02_s3: block_noise=0.02: success_at_end 0.114 [0.089, 0.145]  success_once 0.266  residual_norm 0.117  jerk 0.953
+01:13 start engscratch_delay1_s3
+01:14 done  engscratch_noise0.02_s3: block_noise=0.02: success_at_end 0.176 [0.145, 0.212]  success_once 0.190  residual_norm 0.866  jerk 1.098
+01:14 start engres_delay1_s3
+01:23 done  engres_delay1_s3: delay=1: success_at_end 0.568 [0.524, 0.611]  success_once 0.708  residual_norm 0.110  jerk 0.465
+01:23 start engscratch_delay2_s3
+01:23 done  engscratch_delay1_s3: delay=1: success_at_end 0.522 [0.478, 0.565]  success_once 0.534  residual_norm 0.766  jerk 0.274
+01:23 start engres_delay2_s3
+01:33 done  engres_delay2_s3: delay=2: success_at_end 0.350 [0.309, 0.393]  success_once 0.578  residual_norm 0.122  jerk 0.584
+01:33 start engscratch_nominal_s4
+01:33 done  engscratch_delay2_s3: delay=2: success_at_end 0.600 [0.556, 0.642]  success_once 0.612  residual_norm 0.802  jerk 0.325
+01:33 start engres_nominal_s4
+01:42 done  engres_nominal_s4: nominal: success_at_end 0.744 [0.704, 0.780]  success_once 0.832  residual_norm 0.117  jerk 0.273
+01:42 start engscratch_friction0.5_s4
+01:43 done  engscratch_nominal_s4: nominal: success_at_end 0.680 [0.638, 0.719]  success_once 0.686  residual_norm 0.834  jerk 0.350
+01:43 start engres_friction0.5_s4
+01:52 done  engres_friction0.5_s4: friction=0.5: success_at_end 0.818 [0.782, 0.849]  success_once 0.904  residual_norm 0.113  jerk 0.266
+01:52 start engscratch_friction0.3_s4
+01:53 done  engscratch_friction0.5_s4: friction=0.5: success_at_end 0.170 [0.140, 0.205]  success_once 0.178  residual_norm 0.875  jerk 0.327
+01:53 start engres_friction0.3_s4
+02:02 done  engres_friction0.3_s4: friction=0.3: success_at_end 0.742 [0.702, 0.778]  success_once 0.866  residual_norm 0.114  jerk 0.236
+02:02 start engscratch_mass2_s4
+02:03 done  engscratch_friction0.3_s4: friction=0.3: success_at_end 0.124 [0.098, 0.156]  success_once 0.132  residual_norm 0.861  jerk 0.270
+02:03 start engres_mass2_s4
+02:12 done  engres_mass2_s4: mass=2: success_at_end 0.736 [0.696, 0.773]  success_once 0.828  residual_norm 0.111  jerk 0.267
+02:12 start engscratch_mass3_s4
+02:12 done  engscratch_mass2_s4: mass=2: success_at_end 0.640 [0.597, 0.681]  success_once 0.642  residual_norm 0.828  jerk 0.333
+02:12 start engres_mass3_s4
+02:21 done  engres_mass3_s4: mass=3: success_at_end 0.734 [0.694, 0.771]  success_once 0.824  residual_norm 0.117  jerk 0.274
+02:21 start engscratch_noise0.01_s4
+02:22 done  engscratch_mass3_s4: mass=3: success_at_end 0.674 [0.632, 0.714]  success_once 0.684  residual_norm 0.839  jerk 0.420
+02:22 start engres_noise0.01_s4
+02:31 done  engres_noise0.01_s4: block_noise=0.01: success_at_end 0.418 [0.376, 0.462]  success_once 0.574  residual_norm 0.126  jerk 0.565
+02:31 start engscratch_noise0.02_s4
+02:31 done  engscratch_noise0.01_s4: block_noise=0.01: success_at_end 0.486 [0.442, 0.530]  success_once 0.492  residual_norm 0.949  jerk 0.884
+02:31 start engres_noise0.02_s4
+02:41 done  engres_noise0.02_s4: block_noise=0.02: success_at_end 0.130 [0.103, 0.162]  success_once 0.242  residual_norm 0.121  jerk 0.960
+02:41 start engscratch_delay1_s4
+02:41 done  engscratch_noise0.02_s4: block_noise=0.02: success_at_end 0.850 [0.816, 0.879]  success_once 0.856  residual_norm 1.034  jerk 1.383
+02:41 start engres_delay1_s4
+02:51 done  engres_delay1_s4: delay=1: success_at_end 0.590 [0.546, 0.632]  success_once 0.748  residual_norm 0.100  jerk 0.476
+02:51 start engscratch_delay2_s4
+02:51 done  engscratch_delay1_s4: delay=1: success_at_end 0.666 [0.624, 0.706]  success_once 0.674  residual_norm 0.774  jerk 0.306
+02:51 start engres_delay2_s4
+03:00 done  engres_delay2_s4: delay=2: success_at_end 0.370 [0.329, 0.413]  success_once 0.596  residual_norm 0.118  jerk 0.538
+03:00 start engscratch_nominal_s5
+03:01 done  engscratch_delay2_s4: delay=2: success_at_end 0.330 [0.290, 0.372]  success_once 0.332  residual_norm 0.869  jerk 0.333
+03:01 start engres_nominal_s5
+03:10 done  engres_nominal_s5: nominal: success_at_end 0.764 [0.725, 0.799]  success_once 0.844  residual_norm 0.120  jerk 0.276
+03:10 start engscratch_friction0.5_s5
+03:11 done  engscratch_nominal_s5: nominal: success_at_end 0.538 [0.494, 0.581]  success_once 0.552  residual_norm 0.739  jerk 0.365
+03:11 start engres_friction0.5_s5
+03:20 done  engres_friction0.5_s5: friction=0.5: success_at_end 0.776 [0.737, 0.810]  success_once 0.852  residual_norm 0.115  jerk 0.251
+03:20 start engscratch_friction0.3_s5
+03:20 done  engscratch_friction0.5_s5: friction=0.5: success_at_end 0.466 [0.423, 0.510]  success_once 0.482  residual_norm 0.859  jerk 0.336
+03:20 start engres_friction0.3_s5
+03:30 done  engres_friction0.3_s5: friction=0.3: success_at_end 0.726 [0.685, 0.763]  success_once 0.838  residual_norm 0.107  jerk 0.229
+03:30 start engscratch_mass2_s5
+03:30 done  engscratch_friction0.3_s5: friction=0.3: success_at_end 0.094 [0.071, 0.123]  success_once 0.104  residual_norm 0.926  jerk 0.303
+03:30 start engres_mass2_s5
+03:39 done  engres_mass2_s5: mass=2: success_at_end 0.714 [0.673, 0.752]  success_once 0.812  residual_norm 0.108  jerk 0.285
+03:39 start engscratch_mass3_s5
+03:40 done  engscratch_mass2_s5: mass=2: success_at_end 0.808 [0.771, 0.840]  success_once 0.812  residual_norm 0.793  jerk 0.378
+03:40 start engres_mass3_s5
+03:49 done  engres_mass3_s5: mass=3: success_at_end 0.718 [0.677, 0.756]  success_once 0.808  residual_norm 0.113  jerk 0.270
+03:49 start engscratch_noise0.01_s5
+03:49 done  engscratch_mass3_s5: mass=3: success_at_end 0.670 [0.628, 0.710]  success_once 0.684  residual_norm 0.817  jerk 0.364
+03:49 start engres_noise0.01_s5
+03:59 done  engres_noise0.01_s5: block_noise=0.01: success_at_end 0.468 [0.425, 0.512]  success_once 0.640  residual_norm 0.127  jerk 0.567
+03:59 start engscratch_noise0.02_s5
+03:59 done  engscratch_noise0.01_s5: block_noise=0.01: success_at_end 0.676 [0.634, 0.716]  success_once 0.688  residual_norm 0.889  jerk 0.981
+03:59 start engres_noise0.02_s5
+04:09 done  engres_noise0.02_s5: block_noise=0.02: success_at_end 0.114 [0.089, 0.145]  success_once 0.258  residual_norm 0.107  jerk 0.967
+04:09 start engscratch_delay1_s5
+04:09 done  engscratch_noise0.02_s5: block_noise=0.02: success_at_end 0.318 [0.279, 0.360]  success_once 0.330  residual_norm 1.167  jerk 1.252
+04:09 start engres_delay1_s5
+04:18 done  engres_delay1_s5: delay=1: success_at_end 0.610 [0.567, 0.652]  success_once 0.734  residual_norm 0.108  jerk 0.458
+04:18 start engscratch_delay2_s5
+04:19 done  engscratch_delay1_s5: delay=1: success_at_end 0.274 [0.237, 0.315]  success_once 0.278  residual_norm 0.846  jerk 0.284
+04:19 start engres_delay2_s5
+04:28 done  engres_delay2_s5: delay=2: success_at_end 0.364 [0.323, 0.407]  success_once 0.596  residual_norm 0.119  jerk 0.548
+04:29 done  engscratch_delay2_s5: delay=2: success_at_end 0.298 [0.260, 0.340]  success_once 0.306  residual_norm 1.098  jerk 0.313
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+group                   method        shift             residual_scale  p0     reached  median_steps_to_threshold  held_out_success  held_out_success_std  jerk   residual_norm
+abl_alpha0.3_delay2     residual      delay=2           0.3             0.148  0/5      inf                        0.35              0.0418                0.8    0.714        
+abl_alpha1.0_delay2     residual      delay=2           1               0.148  0/5      inf                        0.0888            0.0141                1.28   2.28         
+abl_nowarmup_delay2     residual      delay=2           0.1             0.148  0/5      inf                        0.356             0.0323                0.571  0.234        
+engres_delay1           eng_residual  delay=1           0.1             0.296  0/5      inf                        0.571             0.0262                0.482  0.107        
+engres_delay2           eng_residual  delay=2           0.1             0.148  0/5      inf                        0.368             0.0262                0.566  0.116        
+engres_friction0.3      eng_residual  friction=0.3      0.1             0.474  0/5      inf                        0.734             0.0154                0.233  0.11         
+engres_friction0.5      eng_residual  friction=0.5      0.1             0.436  1/5      inf                        0.772             0.0257                0.249  0.112        
+engres_mass2            eng_residual  mass=2            0.1             0.446  1/5      inf                        0.74              0.0161                0.266  0.113        
+engres_mass3            eng_residual  mass=3            0.1             0.46   0/5      inf                        0.744             0.0173                0.268  0.114        
+engres_noise0.01        eng_residual  block_noise=0.01  0.1             0.158  0/5      inf                        0.452             0.0209                0.572  0.123        
+engres_noise0.02        eng_residual  block_noise=0.02  0.1             0.066  0/5      inf                        0.128             0.0131                0.953  0.117        
+engres_nominal          eng_residual  nominal           0.1             0.452  0/5      inf                        0.764             0.0104                0.264  0.115        
+engscratch_delay1       eng_scratch   delay=1           1               -      0/5      inf                        0.456             0.196                 0.286  0.855        
+engscratch_delay2       eng_scratch   delay=2           1               -      0/5      inf                        0.4               0.159                 0.323  0.94         
+engscratch_friction0.3  eng_scratch   friction=0.3      1               -      0/5      inf                        0.112             0.022                 0.329  0.924        
+engscratch_friction0.5  eng_scratch   friction=0.5      1               -      0/5      inf                        0.309             0.18                  0.33   0.887        
+engscratch_mass2        eng_scratch   mass=2            1               -      2/5      inf                        0.621             0.184                 0.341  0.752        
+engscratch_mass3        eng_scratch   mass=3            1               -      1/5      inf                        0.501             0.302                 0.348  0.808        
+engscratch_noise0.01    eng_scratch   block_noise=0.01  1               -      1/5      inf                        0.509             0.238                 0.967  0.968        
+engscratch_noise0.02    eng_scratch   block_noise=0.02  1               -      2/5      inf                        0.464             0.313                 1.26   1.06         
+engscratch_nominal      eng_scratch   nominal           1               -      2/5      inf                        0.513             0.204                 0.336  0.775        
+res_delay1              residual      delay=1           0.1             0.296  0/5      inf                        0.551             0.036                 0.492  0.212        
+res_delay2              residual      delay=2           0.1             0.148  0/5      inf                        0.362             0.0345                0.579  0.247        
+res_friction0.3         residual      friction=0.3      0.1             0.474  0/5      inf                        0.661             0.0262                0.295  0.204        
+res_friction0.5         residual      friction=0.5      0.1             0.436  0/5      inf                        0.677             0.0382                0.308  0.188        
+res_mass2               residual      mass=2            0.1             0.446  0/5      inf                        0.649             0.0403                0.342  0.2          
+res_mass3               residual      mass=3            0.1             0.46   0/5      inf                        0.681             0.0273                0.325  0.198        
+res_noise0.01           residual      block_noise=0.01  0.1             0.158  0/5      inf                        0.378             0.0337                0.648  0.256        
+res_noise0.02           residual      block_noise=0.02  0.1             0.066  0/5      inf                        0.125             0.027                 0.947  0.252        
+res_nominal             residual      nominal           0.1             0.452  0/5      inf                        0.669             0.0356                0.341  0.19         
+scratch_delay1          scratch       delay=1           1               -      0/5      inf                        0.0604            0.00742               1.4    3.34         
+scratch_delay2          scratch       delay=2           1               -      0/5      inf                        0.064             0.00522               1.44   3.41         
+scratch_friction0.3     scratch       friction=0.3      1               -      0/5      inf                        0.062             0.00219               2.01   3.1          
+scratch_friction0.5     scratch       friction=0.5      1               -      0/5      inf                        0.0612            0.00601               2.39   3.44         
+scratch_mass2           scratch       mass=2            1               -      0/5      inf                        0.0632            0.00098               1.83   2.74         
+scratch_mass3           scratch       mass=3            1               -      0/5      inf                        0.0608            0.00271               4.14   3.61         
+scratch_noise0.01       scratch       block_noise=0.01  1               -      0/5      inf                        0.0608            0.00371               3.14   2.78         
+scratch_noise0.02       scratch       block_noise=0.02  1               -      0/5      inf                        0.062             0.00253               3.16   2.8          
+scratch_nominal         scratch       nominal           1               -      0/5      inf                        0.0616            0.00196               2.37   3.32         
+
+held-out success at episode end (runs: mean ± std over seeds)
+instance          scripted  bc     retrain  residual       scratch        eng_scratch    eng_residual 
+friction=0.3      0.480     0.474  0.476    0.661 ± 0.026  0.062 ± 0.002  0.112 ± 0.022  0.734 ± 0.015
+mass=3            0.986     0.460  0.454    0.681 ± 0.027  0.061 ± 0.003  0.501 ± 0.302  0.744 ± 0.017
+nominal           0.982     0.452  -        0.669 ± 0.036  0.062 ± 0.002  0.513 ± 0.204  0.764 ± 0.010
+mass=2            0.984     0.446  0.500    0.649 ± 0.040  0.063 ± 0.001  0.621 ± 0.184  0.740 ± 0.016
+friction=0.5      0.886     0.436  0.612    0.677 ± 0.038  0.061 ± 0.006  0.309 ± 0.180  0.772 ± 0.026
+delay=1           0.838     0.296  0.512    0.551 ± 0.036  0.060 ± 0.007  0.456 ± 0.196  0.571 ± 0.026
+block_noise=0.01  0.422     0.158  0.244    0.378 ± 0.034  0.061 ± 0.004  0.509 ± 0.238  0.452 ± 0.021
+delay=2           0.462     0.148  0.240    0.362 ± 0.035  0.064 ± 0.005  0.400 ± 0.159  0.368 ± 0.026
+block_noise=0.02  0.082     0.066  0.064    0.125 ± 0.027  0.062 ± 0.003  0.464 ± 0.313  0.128 ± 0.013
+AdroitHandRelocateDense-v1, AdroitHandHammerDense-v1, AdroitHandDoorDense-v1 environment's reward functions were updated in v1.2.1 without an environment version update. Therefore, use gymnasium-robotics==1.2.0 for v1 reproducibility or use v2 in gymnasium-robotics>=1.4.3. See https://github.com/Farama-Foundation/Gymnasium-Robotics/pull/220 for more details
+wrote figures/method.{pdf,png}
+wrote figures/pipeline.{pdf,png}
+wrote figures/success.{pdf,png}
+wrote figures/baselines.{pdf,png}
+wrote figures/curves.{pdf,png}
+wrote figures/p0_gain.{pdf,png}
+wrote figures/jerk.{pdf,png}

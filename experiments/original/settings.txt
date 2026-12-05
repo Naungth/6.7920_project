@@ -1,0 +1,2 @@
+2026-12-04 20:13 report: JOBS=2 WORKERS=5 SEEDS=5 STEPS=2000000 EVAL_EPISODES=240 HELD_OUT=500 HARD=delay2
+  code: b66ddb4 (with uncommitted changes)
